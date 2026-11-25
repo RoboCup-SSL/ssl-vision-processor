@@ -2,7 +2,8 @@
 // error, and the main paths through the API (edit, reject, unlock) work from
 // the UI. The host runs on testdata/vision.yml: two cameras, camera 0 with a
 // locked calibration.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import {
   expect,
   test,
@@ -246,6 +247,52 @@ test("saving writes the file and clears the unsaved marker", async ({
       page.getByRole("tab", { name: "Dimensions", exact: true }).first(),
     ).toBeVisible();
     expect(readFileSync(path, "utf8")).toContain("field_width: 6100");
+  });
+});
+
+test("a configuration can be saved under another name, and loaded again", async ({
+  page,
+  request,
+}) => {
+  await withConfigFile(request, async (path, original) => {
+    const copy = join(dirname(path), "copy.yml");
+    const width = page.getByRole("spinbutton", { name: "Field width" });
+    const choose = async (item: string): Promise<void> => {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: item }).click();
+    };
+
+    try {
+      await page.goto("/#0/field_dimensions");
+      const put = page.waitForResponse((r) => r.request().method() === "PUT");
+      await width.fill("6100");
+      await put;
+
+      await choose("Save as…");
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("File name").fill("copy.yml");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(readFileSync(copy, "utf8")).toContain("field_width: 6100");
+      expect(readFileSync(path, "utf8")).toBe(original);
+
+      // A name outside the folder is refused, and the dialog stays.
+      await choose("Load…");
+      await dialog.getByLabel("File name").fill("../vision.yml");
+      await dialog.getByRole("button", { name: "Load", exact: true }).click();
+      await expect(page.getByRole("alert").last()).toContainText("vision.yml");
+      await expect(dialog).toBeVisible();
+
+      await dialog.getByLabel("File name").fill("vision.yml");
+      await dialog.getByRole("button", { name: "Load", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(width).toHaveValue("6000");
+    } finally {
+      await request.post("/api/config/load", {
+        data: { name: basename(path) },
+      });
+      rmSync(copy, { force: true });
+    }
   });
 });
 

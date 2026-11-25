@@ -27,11 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-25. **Open** 21 · **Partial** 3 · **Done** 45 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-25. **Open** 20 · **Partial** 3 · **Done** 46 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. T1-5 is awaiting commit. Left of the MVP gate: the tests, and T2-10 (lab machine).
-1. T7-1, T7-2, T7-4: tests (can trail the tag).
+All blockers are fixed. T7-4 is awaiting commit. Left of the MVP gate: T7-1 and T7-2 (can trail the tag), and T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -92,7 +91,7 @@ All blockers are fixed. T1-5 is awaiting commit. Left of the MVP gate: the tests
 | T7-1 | major | Will | no component tests | open |
 | T7-2 | major | Will | untested logic modules | partial |
 | T7-3 | major | Will | flowbite `Input` unmount error (`test.fail`) | done |
-| T7-4 | major | Will + Claude | e2e scenario gaps, axe | open |
+| T7-4 | major | Will + Claude | e2e scenario gaps, axe | done |
 | T7-5 | minor | Claude | frontend coverage tooling | done |
 | T7-6 | nit | Claude | coverage for binary-only paths | done |
 | T7-7 | nit | Will | `time.Sleep` in Go tests | done |
@@ -193,7 +192,7 @@ Fix: bump all three before tagging. Add `govulncheck` as a non-blocking CI step,
 
 *Progress 2026-11-18 (Claude):* Go modules bumped within their majors (`x/net` 0.55→0.63, `x/sys`, `tint`, `mediacommon`, `pion/rtp`); `npm update` within ranges took `npm audit` from 16 findings to 0 (lockfile only). `make vulncheck` (govulncheck, pinned in `go.mod`) runs in CI as a non-blocking step. **Left for Will:** `flake.lock`. `nix flake update` brings Go 1.27.3, but also protobuf 35→36 and yaml-cpp 0.8→0.9 for vision_processor's C++ build, so it was reverted. govulncheck still reports 10 stdlib advisories that only a newer Go clears.
 
-*Done 2026-11-25 (Claude, at Will's request; uncommitted):* `flake.lock` updated (Go 1.27.3, protobuf 36.2, yaml-cpp 0.9.0, ffmpeg 8.1.3, buf 1.75.0; OpenCV and Eigen unchanged). The `go` directives and the non-nix buf pin follow. vision_processor builds without errors on both toolchains. Run on one test video in a namespace with the GUI host, its debug images are byte-identical and its packet counts match at equal start times. The benchmarks need ground truth that isn't in the repo, so they weren't run. protobuf 36 adds `nodiscard` warnings for unchecked `ParseFromArray`/`SerializeToString` (C++, not changed). govulncheck: 10 standard-library advisories down to 1 (fixed in Go 1.27.4, not in nixpkgs yet), plus 1 in gorilla/websocket.
+*Done 2026-11-25 (Claude, at Will's request; committed `eeed60b`):* `flake.lock` updated (Go 1.27.3, protobuf 36.2, yaml-cpp 0.9.0, ffmpeg 8.1.3, buf 1.75.0; OpenCV and Eigen unchanged). The `go` directives and the non-nix buf pin follow. vision_processor builds without errors on both toolchains. Run on one test video in a namespace with the GUI host, its debug images are byte-identical and its packet counts match at equal start times. The benchmarks need ground truth that isn't in the repo, so they weren't run. protobuf 36 adds `nodiscard` warnings for unchecked `ParseFromArray`/`SerializeToString` (C++, not changed). govulncheck: 10 standard-library advisories down to 1 (fixed in Go 1.27.4, not in nixpkgs yet), plus 1 in gorilla/websocket.
 
 **T1-6 | minor | Claude | `.github/workflows/ci.yml:3-6`**
 CI runs on `push: [master]` and PRs only. `v2.0-alpha`, the integration branch the MVP ships from, is tested only when a PR targets it; direct pushes and merges into it (e.g. `443d12a`, `fd10e0b`) are never built.
@@ -352,6 +351,8 @@ Fix: set `lastSynced` only after a 2xx. On a network error, set `config.error` (
 *Test status:* `config.test.ts` covers the edit and sync paths (97% statements). This bug is pinned as an `it.todo`, not an expected failure, because it surfaces as an unhandled rejection, which fails the whole vitest run. Turn it into a real test with the fix.
 
 *Done 2026-11-18 (Claude, at Will's request):* `lastSynced` moves only when the host answers. A PUT the host never answers (fetch rejects) shows "Not sent: the host can't be reached…", keeps the edit, and retries every 2 s; `flushEdits` (Save, lock) sends it at once. The `config.state` refetch holds off while a retry is pending, so a reconnect doesn't drop the edit. If the host restarted at another revision, the retry gets a 409 and the usual "edited elsewhere" reload applies. Also fixed: two waiters could both send the same edit after an in-flight PUT (`while (inFlight)`). The `it.todo` is now three tests in `config.test.ts`.
+
+*2026-11-25, remaining gap:* an edit made while the host is down is still lost if the page had already edited since the host started (its revision is then ahead of the restarted host's 1): the retry gets a 409, and the page says "Edited elsewhere" and reloads. Unsaved edits from before the restart are lost too, since they live in the host. Found with a throwaway e2e probe.
 
 **T4-3 | minor | Will | `config.svelte.ts:170`**
 After a 400 (validation), the rejected value stays in the local document while the host keeps the old one, and `lastSynced` now equals the rejected JSON, so nothing reconciles them until the next edit or a reload. The banner shows the reason, but the form shows a value the host isn't using. The "a rejected edit shows the host's reason" e2e test checks the banner, not the field.
@@ -572,6 +573,8 @@ E2E doesn't cover the first-release paths most likely to go wrong. Missing scena
 - an accessibility check
 
 Fix: add `@axe-core/playwright` to "every page renders" (cheap, catches label and contrast regressions), then the scenarios above. Track 5 will refine the list.
+
+*Done 2026-11-25 (Claude, at Will's request; uncommitted):* the four scenarios Will chose, on hosts the tests start and stop themselves (`e2e/host.ts`): no camera selected → driver chosen → running, a crash loop and its recovery (`cameras.spec.ts`), a host restart under an open page (`restart.spec.ts`), and save as/load (`smoke.spec.ts`). `serve.mjs` now also isolates the tracker and video groups. Mutating the code behind them makes them fail; 5 repeats of the new specs passed. Left out: competition-mode alerts (Go tests), narrow viewport (no phone support), accessibility (v2.1).
 
 **T7-5 | minor | Claude | `frontend/package.json`**
 No way to measure frontend coverage (`@vitest/coverage-v8` isn't installed, so `vitest --coverage` fails). Add it and a `test:coverage` script; report only, don't gate.
