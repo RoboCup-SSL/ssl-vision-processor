@@ -184,7 +184,9 @@
   function commitMinForce(): void {
     const parsed = Number(minForceText);
 
-    if (Number.isNaN(parsed)) {
+    // A number input reports text it can't read as "", which Number makes 0:
+    // put the floor back rather than drop it.
+    if (minForceText.trim() === "" || Number.isNaN(parsed)) {
       minForceText = String(minReferenceForce);
 
       return;

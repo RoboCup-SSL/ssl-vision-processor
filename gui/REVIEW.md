@@ -27,10 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-29. **Open** 14 · **Partial** 2 · **Done** 53 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 14 · **Partial** 1 · **Done** 54 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. T1-8, T2-5, T4-7, T5-7 and T8-5 are awaiting commit. Left of the MVP gate: T7-1's component tests (`@testing-library/svelte`, Will to decide) and T2-10 (lab machine).
+All blockers are fixed. T7-1's component tests are awaiting commit. Left of the MVP gate: T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -88,7 +88,7 @@ All blockers are fixed. T1-8, T2-5, T4-7, T5-7 and T8-5 are awaiting commit. Lef
 | T6-5 | major | Claude + Will | quick start stops at first save | done |
 | T6-6 | minor | Claude | root README pointers | done |
 | T6-7 | nit | Claude | README details | partial |
-| T7-1 | major | Will | no component tests | partial |
+| T7-1 | major | Will | no component tests | done |
 | T7-2 | major | Will | untested logic modules | done |
 | T7-3 | major | Will | flowbite `Input` unmount error (`test.fail`) | done |
 | T7-4 | major | Will + Claude | e2e scenario gaps, axe | done |
@@ -545,7 +545,7 @@ Overall: the Go side is excellent. Integration-first tests, real sockets, a fake
 | Unit | broad, every package | 8 files: alerts, cameraLayout, checklist, corners, live, teams, report ×2 |
 | Integration (real sockets, fake VP) | `realsockets_test`, `supervised_test`, loopback suites (CI only) | none |
 | API contract | `responses_test`, `declared_test`, `openapi_test` | none (see T3-2) |
-| Component | n/a | **none** (62 components, 10.5k lines) |
+| Component | n/a | **none** (62 components, 10.5k lines); *2026-11-29:* the five math-heavy ones (T7-1) |
 | E2E (real host, Chrome) | | 13 tests, 1 known-bug marker |
 | Packaging / release | `release-check.sh`, `deb-check.sh` on systemd | |
 | Accessibility | | **none** |
@@ -554,7 +554,9 @@ Overall: the Go side is excellent. Integration-first tests, real sockets, a fake
 There are no component tests. The interactive, math-heavy components (`config/YuvPositionPane.svelte` 1047 lines, `config/CameraPanel.svelte` 650, `config/WeightTriangle.svelte` 529, `CornerPicker.svelte` 450, `config/LayoutMap.svelte` 320) are covered only by e2e tests that mostly assert "it renders".
 Fix: follow the repo's existing pattern of pulling logic out into `.ts` modules and unit-testing those (as `corners.ts` and `cameraLayout.ts` already are). For the remainder, add `@testing-library/svelte` on the existing `jsdom` dev dependency. Priority: corner picking, YUV plane and weight-triangle coordinate math, layout map drag and assignment.
 
-*Progress 2026-11-29 (Claude, at Will's request; uncommitted):* the math is out of the five components and tested: `config/yuvPlane.ts` (screen/V flip, pointer to U/V, gamut fit, wheel step, the painted plane), `config/weights.ts` (barycentric round trip, clamping to the floor, typed-percent input), `corners.ts` (starting corners, clamping, resolution check, rescale), `config/layoutTiles.ts` (tile placement, details corner, video orientation, checked against the composed CSS transforms for all 32 cases) and `config/cameraPanel.ts` (process message priority, device path notes, resolution check, white balance modes). Components keep their behaviour; checked in Chrome against the committed build (plane and triangle drags, tile styles identical). Mutating each module makes its tests fail. **Bug found and fixed:** the corner picker's starting rectangle was fractional on images whose size isn't a multiple of 20 (1280x1024, 2048x1536); the host refused the whole PUT and the first dragged corner jumped back on release. Rounded in `initialCorners`; an e2e test ("a dragged corner stays where it's dropped") fails without it. **Still open:** component tests proper (`@testing-library/svelte`, a new dev dependency; Will to decide).
+*Progress 2026-11-29 (Claude, at Will's request; committed `77fd81d`):* the math is out of the five components and tested: `config/yuvPlane.ts` (screen/V flip, pointer to U/V, gamut fit, wheel step, the painted plane), `config/weights.ts` (barycentric round trip, clamping to the floor, typed-percent input), `corners.ts` (starting corners, clamping, resolution check, rescale), `config/layoutTiles.ts` (tile placement, details corner, video orientation, checked against the composed CSS transforms for all 32 cases) and `config/cameraPanel.ts` (process message priority, device path notes, resolution check, white balance modes). Components keep their behaviour; checked in Chrome against the committed build (plane and triangle drags, tile styles identical). Mutating each module makes its tests fail. **Bug found and fixed:** the corner picker's starting rectangle was fractional on images whose size isn't a multiple of 20 (1280x1024, 2048x1536); the host refused the whole PUT and the first dragged corner jumped back on release. Rounded in `initialCorners`; an e2e test ("a dragged corner stays where it's dropped") fails without it. **Still open:** component tests proper (`@testing-library/svelte`, a new dev dependency; Will to decide).
+
+*Done 2026-11-29 (Claude, at Will's request):* `@testing-library/svelte` (dev dependency) and 46 component tests for the five: `WeightTriangle` (drags, floor, restore defaults, unlock, typed percent), `YuvPositionPane` (click to set U/V, undo/redo by button and keyboard, Ctrl+Z left to text fields, wheel preview, restore one and all, selecting by marker), `CornerPicker` (no frame, starting corners, drag and clamp, origin choice, saved, rescalable and other-aspect seeds), `LayoutMap` (tiles, selection, mirrored and rotated views, video only while feeds are on) and `CameraPanel` (driver choice, OpenCV path from the host's list, SDK index and serial, resolution, white balance modes, the supervised process). Named `<Component>.svelte.test.ts`; helpers in `src/lib/testing/`, browser stand-ins in `test-setup.ts`, Tailwind off under Vitest; described in `gui/CLAUDE.md` Testing. Nine mutations to the components each fail a test. **Bug found and fixed:** clearing the minimum reference weight box (or typing something a number input can't read) set the floor to 0, since the input reports "" and `Number("")` is 0; it now puts the last floor back.
 
 **T7-2 | major | Will | untested logic modules**
 None of these has a test:

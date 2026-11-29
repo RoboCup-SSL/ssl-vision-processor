@@ -26,6 +26,7 @@
     "@playwright/test": "^1.64.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/svelte": "^5.4.2",
     "@tsconfig/svelte": "^5.0.8",
     "@types/node": "^24.12.3",
     "@vitest/coverage-v8": "^5.1.0",

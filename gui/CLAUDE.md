@@ -351,6 +351,17 @@ checks real responses against the spec for that.
 words every alert code the host can raise. After adding a code, regenerate it
 with `go test ./internal/alerts -run Codes -update`.
 
+Frontend logic lives in `.ts` modules with plain Vitest tests next to them
+(`corners.ts`, `config/yuvPlane.ts`, ...); a component keeps only wiring.
+Components are tested through `@testing-library/svelte` in
+`<Component>.svelte.test.ts` (the extra `.svelte` keeps the name apart from a
+same-named module's test on case-insensitive filesystems). jsdom lacks layout,
+SVG screen transforms, pointer capture and canvas: `src/lib/testing/dom.ts`
+stubs them per test, and `src/test-setup.ts` fills in what every component
+needs (`matchMedia`, `<dialog>`, `animate`). A component whose props are bound
+by its parent is tested through a harness that binds them the same way
+(`src/lib/testing/YuvHarness.svelte`). Tailwind is left out under Vitest.
+
 Real multicast is tested over loopback (`internal/multicast/loopback_test.go`,
 `internal/video/loopback_test.go`, `cmd/.../realsockets_test.go`, helpers in
 `internal/multicast/mctest`). Ubuntu ships loopback with multicast off, so

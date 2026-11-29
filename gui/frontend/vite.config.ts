@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { svelteTesting } from "@testing-library/svelte/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 
@@ -39,11 +40,19 @@ const frontendBuild = {
 export default defineConfig({
   // tailwindcss() must come before svelte() so Tailwind's own PostCSS-less
   // Vite transform sees .svelte files before vite-plugin-svelte compiles them.
-  plugins: [tailwindcss(), svelte()],
+  // Tests leave Tailwind out: they don't need the styles, and its dev-mode
+  // transform rejects components' <style> blocks there. svelteTesting() acts
+  // only under Vitest: component tests unmount after each test.
+  plugins: [
+    process.env["VITEST"] ? [] : tailwindcss(),
+    svelte(),
+    svelteTesting(),
+  ],
   define: { __FRONTEND_BUILD__: JSON.stringify(frontendBuild) },
-  // Unit tests (npm test): the pure logic in src/lib and scripts/. jsdom
-  // stands in for the browser; Svelte's browser build keeps $state and
-  // $effect.root working in modules under test.
+  // Unit tests (npm test): the logic in src/lib and scripts/, and components
+  // through @testing-library/svelte. jsdom stands in for the browser;
+  // Svelte's browser build keeps $state and $effect.root working in modules
+  // under test.
   resolve: process.env["VITEST"] ? { conditions: ["browser"] } : undefined,
   test: {
     environment: "jsdom",
@@ -58,6 +67,7 @@ export default defineConfig({
         "src/proto/**",
         "src/lib/generated/**",
         "src/test-setup.ts",
+        "src/lib/testing/**",
       ],
       reporter: ["text-summary", "text", "html"],
     },
