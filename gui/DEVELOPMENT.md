@@ -165,6 +165,66 @@ through a `/nix/store` interpreter that doesn't exist on other machines. `make r
 
 The version comes from `git describe`, and `-version` and `/api/health` report it. Other builds say `dev`.
 
+One tag releases both programs: the GUI's files above, and vision_processor's `.deb` for each Ubuntu LTS
+(`packaging/README.md` at the repository root). Both packages take their version from the same tag.
+
+### Making a release
+
+1. **Pick the commit.** Normally the head of the integration branch (`v2.0-alpha` until it merges to master), with
+   CI green on it. The tag runs every check again on that commit, so a red CI only costs a wasted run.
+
+2. **Optionally, check it locally first.** From `gui/`, in `nix develop`: `make check` and `make release-check`.
+   For vision_processor's packages, from the repository root: `packaging/build-deb.sh`, then
+   `packaging/deb-check-container.sh` (needs Docker). On an AMD Zen 4 or 5 machine, 22.04's check stops at
+   `camera 1 stopped`: its PoCL can't compile for those CPUs (`packaging/README.md`, OpenCL). That's this machine,
+   not the package.
+
+3. **Pick the version.** `v<major>.<minor>.<patch>`, with `-alpha.<n>`, `-beta.<n>` or `-rc.<n>` for a pre-release:
+   `v2.0.0-alpha.1`. The packages' version is the same with `~` for the `-` (`2.0.0~alpha.1`), so it sorts before
+   `2.0.0`. Any tag starting with `v` starts a release.
+
+4. **Tag and push the tag alone.** Never `git push --tags`, which pushes every local tag:
+
+   ```sh
+   git tag -a v2.0.0-alpha.1 -m "v2.0.0-alpha.1" <commit>
+   git push origin v2.0.0-alpha.1
+   ```
+
+5. **Wait for the Release workflow.** `gh run watch`, or the repository's Actions tab. vision_processor's three
+   packages build and are checked first, each under systemd in a container. Then one job runs `make check`,
+   `make release-check` and the GUI's package checks on the tagged commit, and drafts the GitHub Release. If any
+   step fails, nothing is drafted.
+
+6. **Check the draft.** Only maintainers see a draft. `gh release view v2.0.0-alpha.1` lists its files:
+
+   - the GUI's `amd64` `.tar.gz` and `-bin` (the bare binary), and its `.deb` for `amd64` and `arm64`;
+   - `ssl-vision-processor_*~ubuntu22.04`, `24.04` and `26.04` `_amd64.deb`;
+   - `SHA256SUMS`.
+
+   Download them (`gh release download v2.0.0-alpha.1 -D <empty folder>`), then run
+   `sha256sum --check SHA256SUMS` there. Install the GUI from the tarball as the README's quick start says, and a
+   package on a machine or VM of its release. In the notes, the links should open the tag's files, not master's.
+   From the second release on, the notes end with the PRs merged since the last one.
+
+7. **Publish it.** On GitHub, edit the draft and publish it, or `gh release edit v2.0.0-alpha.1 --draft=false`. A
+   pre-release tag publishes as a pre-release, and isn't shown as the latest release.
+
+**If something's wrong before publishing,** delete the draft (if there is one) and the tag, fix it, and tag again.
+The same version can be reused until it's published:
+
+```sh
+gh release delete v2.0.0-alpha.1 --yes
+git push origin :refs/tags/v2.0.0-alpha.1
+git tag -d v2.0.0-alpha.1
+```
+
+After publishing, don't move or reuse a tag: people may already have its files. Release the fix as the next
+version.
+
+**A dry run** is the same steps with a throwaway pre-release tag, such as `v0.0.0-dryrun.1`, deleted afterwards as
+above. Delete it even if it worked: a leftover tag would become the "last release" for the next one's notes and
+versions.
+
 ### Packages
 
 `make deb` wraps the same static binary in a `.deb` for each architecture, with
@@ -217,5 +277,6 @@ runs systemd.
 
 If the GUI's service runs on your development machine, `make run` can't take port 8080 (`can't open the GUI on :8080`).
 On another port, both publish geometry on the same multicast group, and the Network page shows a sender conflict.
-Stop the service while developing: `sudo systemctl stop ssl-vision-processor-gui`. The same will go for
-vision_processor's services once they're packaged.
+Stop the service while developing: `sudo systemctl stop ssl-vision-processor-gui`. The same goes for
+vision_processor's camera services (`ssl-vision-processor@<camera>`) and a source-built vision_processor for the
+same camera: `sudo systemctl stop 'ssl-vision-processor@*'`.

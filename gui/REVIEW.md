@@ -27,10 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-29. **Open** 14 · **Partial** 1 · **Done** 54 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 11 · **Partial** 1 · **Done** 55 · **v2.1** 3 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. T7-1's component tests are awaiting commit. Left of the MVP gate: T2-10 (lab machine).
+All blockers are fixed. Left of the MVP gate: T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -46,7 +46,7 @@ All blockers are fixed. T7-1's component tests are awaiting commit. Left of the 
 | T1-8 | minor | Claude | `setup.sh` still offers `geom_publisher` | done |
 | T1-9 | nit | Claude | legacy `.gitlab-ci.yml` | done |
 | T1-10 | nit | Claude | unpinned nix actions | done |
-| T1-11 | nit | Will | `DEB_MAINTAINER` personal address | open |
+| T1-11 | nit | Will | `DEB_MAINTAINER` personal address | done |
 | T2-1 | major | Will | HTTP bind happens last; "UI is available" logged early | done |
 | T2-2 | minor | Will | publish tick is the host's only clock | done |
 | T2-3 | minor | Will | `Store.apply` not atomic | done |
@@ -104,11 +104,11 @@ All blockers are fixed. T7-1's component tests are awaiting commit. Left of the 
 | L-1 | major | Will | port 8085 collides with remote-control | done |
 | L-2 | minor | Will | league-style address flags | open |
 | L-3 | — | — | arm64 assets | merged (T1-4) |
-| L-4 | minor | Claude | no dependency bot | open |
+| L-4 | minor | Claude | no dependency bot | v2.1 |
 | L-5 | major | Will | duplicate GC flaps referee state | done |
 | L-6 | nit | Claude | `CLAUDE.md` sslnet note | done |
 | L-7 | nit | Will | `-verbose` alias | done |
-| L-8 | nit | Claude | docker image | open |
+| L-8 | nit | Claude | docker image | v2.1 |
 
 Upstream proposals (U-1..U-5) are tracked in "League alignment", not here.
 
@@ -224,6 +224,8 @@ A legacy C++-only build on `ubuntu:latest`, duplicating `build-apt` in GitHub CI
 
 **T1-11 | nit | Will | `gui/Makefile:84`**
 `DEB_MAINTAINER` defaults to a personal address. Decide whether the league package should name a team or committee alias.
+
+*Done 2026-11-29 (Will, `65e14a7`):* both packages name the RoboCup SSL Technical Committee, `rc-ssl-tc@lists.robocup.org`.
 
 ### Track 2: Go architecture
 
@@ -700,6 +702,8 @@ Fix (minimum): a README "Coming from other league tools" table mapping each flag
 **L-4 | minor | Claude | repo root**
 No dependency bot. Every league Go repo runs Renovate (GC `.github/renovate.json`), and our `x/net` is already 7 minors behind go-tools. Fix: `renovate.json` for gomod, npm, github-actions. Pairs with T1-5.
 
+*Deferred to v2.1 (Will, 2026-11-29).*
+
 **L-5 | major | Will | `cmd/ssl-vision-processor-gui/main.go:324-327`**
 Every referee packet from any sender overwrites `match.Teams`. With a second GC on the network (common in labs and in team areas at events), team names, side assignment and the missing-height alert flap. Upstream fixed exactly this for its own tools (`pkg/sourcefilter`, `ab1bf6e`).
 Fix: gate `trackReferee` with `sourcefilter.Accept(from.IP)` (or copy its ~30-line `Accept`), and keep the `peers` alert.
@@ -718,6 +722,8 @@ GC, vision-client and status-board use `-verbose`; we use `-logLevel`. Accept `-
 
 **L-8 | nit | Claude | packaging**
 No docker image (`robocupssl/<cmd>` is the league pattern). A host-only image would join GC's compose stack. Defer past v1.
+
+*Deferred to v2.1 (Will, 2026-11-29), and maybe never:* vision_processor can't run usefully in a container, since it needs the host's camera and GPU drivers, so only the GUI could have an image. The `.deb`s and the tarball already go well past the legacy software, which shipped no releases at all.
 
 **Intentional divergences, no action:** XDG config with snake_case keys (GC: cwd-relative with kebab-case); REST+OpenAPI+`/ws` (GC: one protobuf WS); `//go:embed all:dist` plus SPA fallback; slog with a file (GC: `log`); GitHub Actions + nix (league: CircleCI); binding `:808x` on all interfaces (matches status-board and remote-control; GC alone binds localhost); the "UI is available" log line matches GC.
 
