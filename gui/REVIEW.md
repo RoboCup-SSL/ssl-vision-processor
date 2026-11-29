@@ -745,7 +745,7 @@ Not findings against this review. Recorded so they aren't lost.
 - **The announce is sent from inside the frame loop and built once at startup** (`gui/CLAUDE.md` "Not yet built"). A vision_processor whose camera blocks never announces, so it is invisible to discovery exactly when it's broken. Related to T5-2, which covers the supervised case host-side.
 - **SIGTERM is checked only between frames**, so a blocked `readImage()` needs the supervisor's SIGKILL fallback. That works today; a cleaner C++ shutdown would shorten restarts.
 - **No way to ask a running instance to recalibrate.** Field changes restart supervised cameras to force it, and external cameras need a manual restart.
-- **The proto submodule is pinned to ssl-protocol-defs `dev/vision-processor` (`fdd7988`), two commits ahead of `main` and unmerged.** Release builds embed protocol definitions that aren't on the league's main branch. Merge or tag them before the first release. *2026-11-29:* waiting on review in ssl-protocol-defs PR #16.
+- **The proto submodule is pinned to ssl-protocol-defs `dev/vision-processor` (`fdd7988`, now `2aff5f6`), ahead of `main` and unmerged.** Release builds embed protocol definitions that aren't on the league's main branch. Merge or tag them before the first release. *2026-11-29:* the MIT relicense (PR #16) is on `main` and merged into `dev/vision-processor`; the pin (`2aff5f6`, `29d9d7c`) has it. The branch itself goes to `main` with the final VP merge, by Will's choice; until then `.gitmodules` tracks `branch = dev/vision-processor` (switch it back to `main` then).
 
 ## Parked: future security plan
 
