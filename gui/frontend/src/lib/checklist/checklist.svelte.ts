@@ -12,6 +12,7 @@
 //
 // Ticks are per browser and per config file, in localStorage like
 // preferences.svelte.ts. Restarting clears the ticks and never touches config.
+import { stableJSON } from "../util";
 import { config, type CameraDoc } from "../config.svelte";
 import { network } from "../network.svelte";
 import { hostAlerts } from "../alerts/hostAlerts.svelte";
@@ -173,20 +174,7 @@ function saveTicks(): void {
   }
 }
 
-// JSON with object keys sorted, so the same settings fingerprint the same
-// whatever order the host or a preset happened to list them in.
-function stableJSON(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
-            a.localeCompare(b),
-          ),
-        )
-      : v,
-  );
-}
-
+// What a manual tick judged, so a later change to it asks for a recheck.
 function cameraBlock(camera: CameraDoc, block: string): unknown {
   return {
     defaults: config.doc?.defaults?.[block],
@@ -194,7 +182,6 @@ function cameraBlock(camera: CameraDoc, block: string): unknown {
   };
 }
 
-// What a manual tick judged, so a later change to it asks for a recheck.
 function fingerprint(key: string): string {
   const [id, camera] = key.split(":");
   const cam = config.doc?.cameras.find((c) => String(c.cameraId) === camera);

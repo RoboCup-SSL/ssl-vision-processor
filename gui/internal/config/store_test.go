@@ -717,3 +717,27 @@ func TestUpdateWithABrokenCalibrationChangesNothing(t *testing.T) {
 		t.Errorf("live field changed to %+v before the calibration was refused", live.field)
 	}
 }
+
+// A revision from an earlier run of the host is refused, however many edits
+// each run has seen, and clients can tell the run changed.
+func TestRevisionsDontCarryOverARestart(t *testing.T) {
+	first, _, path := testStore(t)
+	doc, rev := first.Working()
+
+	second, err := Open(path, &fakeLive{live: map[uint32]*vision.SSL_GeometryCameraCalibration{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := second.Update(rev, doc); !errors.Is(err, ErrStale) {
+		t.Errorf("Update with the first run's revision = %v, want ErrStale", err)
+	}
+
+	if a, b := first.State().Run, second.State().Run; a == "" || a == b {
+		t.Errorf("runs %q and %q, want different ones", a, b)
+	}
+
+	if again := first.State().Run; again != first.State().Run {
+		t.Errorf("run changed within one run")
+	}
+}

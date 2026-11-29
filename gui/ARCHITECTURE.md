@@ -207,6 +207,12 @@ sequenceDiagram
     Store-->>Browser: config.state (WebSocket)
 ```
 
+The working copy lives in the host, so a restart loses what wasn't saved. `config.state` carries a `run` that changes
+with each start, and revisions start at random, so a revision from an earlier run is always stale. A page that finds
+the run changed, and that had unsaved changes or an edit the host never got, shows the host's document and asks
+whether to put its own back (`keepLostWork` in `config.svelte.ts`). Once one page has, the others with the same
+document stop asking.
+
 A vision_processor skips calibrating at startup only if the geometry packet it receives already holds a
 calibration for its camera. Publishing locked calibrations is what keeps a restart of either side from triggering
 a recalibration. Unlocking stops publishing that camera's calibration. A running vision_processor keeps the model

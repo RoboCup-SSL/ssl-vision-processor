@@ -69,6 +69,17 @@ export const app = {
   // The settings menu's file dialogs (layout/ConfigDialogs.svelte).
   // `backticks` show as code.
   dialogs: {
+    restarted: {
+      title: "The host restarted",
+      lost: "Unsaved changes are kept by the host, so it lost them when it restarted. This page still has its version, with:",
+      unsent: "An edit made while the host was away.",
+      otherFile: (from: string, now: string): string =>
+        `It was editing \`${from}\` and now has \`${now}\`, so your version would replace a different configuration.`,
+      choice:
+        "Using your version applies it live and leaves it unsaved, replacing whatever the host has now, including edits from other pages since it restarted.",
+      mine: "Use my version",
+      theirs: "Keep the host's",
+    },
     writesTo: (path: string): string => `Writes to \`${path}\`.`,
     noChanges: "No unsaved changes.",
     firstRunNote:

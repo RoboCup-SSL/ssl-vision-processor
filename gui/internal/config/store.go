@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -53,6 +55,7 @@ type Store struct {
 	diskHash   string
 	working    Document
 	revision   int64
+	run        string
 	external   *external
 	renderErrs map[int]string
 	live       Applier
@@ -94,6 +97,9 @@ type State struct {
 	// save. Clearing it changes no revision, so it's reported here.
 	FirstRun bool  `json:"firstRun"`
 	Revision int64 `json:"revision"`
+	// Run names this run of the host: it changes when the host restarts,
+	// which drops every unsaved change.
+	Run string `json:"run"`
 	// Changes are what saving would write: disk -> working.
 	Changes []Change `json:"changes"`
 	// External is set while the file on disk differs from what was last
@@ -121,7 +127,14 @@ func Open(path string, live Applier) (*Store, error) {
 
 // OpenWith is Open with options.
 func OpenWith(path string, live Applier, opts Options) (*Store, error) {
-	s := &Store{dir: filepath.Dir(path), path: path, live: live, local: opts.LocalCameras}
+	// Revisions start at random, so one a client got from an earlier run is
+	// always stale rather than sometimes matching. Below 2^52, so they stay
+	// exact as JSON numbers.
+	first := rand.Int64N(1 << 52)
+	s := &Store{
+		dir: filepath.Dir(path), path: path, live: live, local: opts.LocalCameras,
+		revision: first, run: strconv.FormatInt(first, 36),
+	}
 
 	if err := s.loadLocked(path); err != nil {
 		return nil, err
@@ -620,6 +633,7 @@ func (s *Store) State() State {
 		File:         filepath.Base(s.path),
 		FirstRun:     s.working.FirstRun,
 		Revision:     s.revision,
+		Run:          s.run,
 		Changes:      nonNil(Diff(s.disk, s.working)),
 		Cameras:      make([]CameraStatus, 0, len(s.working.Cameras)),
 		RenderErrors: s.renderErrs,

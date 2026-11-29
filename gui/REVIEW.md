@@ -354,6 +354,9 @@ Fix: set `lastSynced` only after a 2xx. On a network error, set `config.error` (
 
 *2026-11-25, remaining gap:* an edit made while the host is down is still lost if the page had already edited since the host started (its revision is then ahead of the restarted host's 1): the retry gets a 409, and the page says "Edited elsewhere" and reloads. Unsaved edits from before the restart are lost too, since they live in the host. Found with a throwaway e2e probe.
 
+*2026-11-25, gap closed (Claude, at Will's request; uncommitted):* `config.state` has a `run`, and revisions start at random, so a page can tell a restart from another page's edit and an old revision never matches by luck. A page that lost unsaved changes or an unsent edit asks: use its version or the host's. 6 unit tests, 4 e2e.
+Found by the new e2e test, and fixed: Save as and Load reset the file name being typed every second, when `config.state` arrived, so a save could go to the current file instead.
+
 **T4-3 | minor | Will | `config.svelte.ts:170`**
 After a 400 (validation), the rejected value stays in the local document while the host keeps the old one, and `lastSynced` now equals the rejected JSON, so nothing reconciles them until the next edit or a reload. The banner shows the reason, but the form shows a value the host isn't using. The "a rejected edit shows the host's reason" e2e test checks the banner, not the field.
 Fix: on 400, keep the message and restore the host's document. Better, map `issues` to the field (FormRow already has message slots) so the user sees which value was refused.

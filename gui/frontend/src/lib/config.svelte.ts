@@ -19,6 +19,7 @@ import { onTopic } from "./bus.svelte";
 import { refreshFieldMarkings } from "./geometry.svelte";
 
 import { app } from "./text/app";
+import { stableJSON } from "./util";
 import { loadSchema } from "./schema.svelte";
 
 // The API's types (apiTypes.ts, generated from the host's spec), re-exported
@@ -41,6 +42,17 @@ export type {
 // A 409's body: "stale", "disk_changed" or "no_live_calibration" in error.
 type ConflictResponse = ApiError;
 
+export interface Restarted {
+  // This page's document from before the restart.
+  mine: ConfigDocument;
+  // What it changed and hadn't saved, as the host last reported.
+  changes: Change[];
+  // It also has an edit the host never got.
+  unsent: boolean;
+  // The file the host was editing, if it's now on another one.
+  from?: string;
+}
+
 export const config = $state<{
   doc: ConfigDocument | null;
   // Revision doc was last confirmed at by the host.
@@ -49,12 +61,16 @@ export const config = $state<{
   // Last failed request, shown as a banner (e.g. a rejected edit).
   error: string | null;
   busy: boolean;
+  // Set while the user is asked what to do with this page's version, which
+  // the host lost by restarting.
+  restarted: Restarted | null;
 }>({
   doc: null,
   revision: 0,
   state: null,
   error: null,
   busy: false,
+  restarted: null,
 });
 
 const PUT_DEBOUNCE_MS = 250;
@@ -96,11 +112,58 @@ export async function getConfig(): Promise<ConfigResponse> {
 
 type SpecDocument = PutConfigRequest["document"];
 
+// The same document, whatever order its keys are in. The host owns firstRun.
+function sameDocument(a: ConfigDocument, b: ConfigDocument): boolean {
+  return (
+    stableJSON({ ...a, firstRun: undefined }) ===
+    stableJSON({ ...b, firstRun: undefined })
+  );
+}
+
+// Called with the host's document before it replaces this page's. If the host
+// restarted, what this page had unsaved is gone from it: kept, to ask about.
+function keepLostWork(data: ConfigResponse): void {
+  const before = config.state;
+
+  if (config.doc && before && before.run !== data.state.run) {
+    for (const timer of [putTimer, retryTimer]) {
+      if (timer !== null) clearTimeout(timer);
+    }
+    putTimer = retryTimer = null;
+
+    const unsent = JSON.stringify(config.doc) !== lastSynced;
+
+    if (!config.restarted && (unsent || before.changes.length > 0)) {
+      config.error = null;
+      config.restarted = {
+        mine: $state.snapshot(config.doc),
+        changes: $state.snapshot(before.changes),
+        unsent,
+        ...(before.path === data.state.path ? {} : { from: before.path }),
+      };
+    }
+  }
+
+  // Nothing to ask once the host has it again, such as from another page.
+  if (config.restarted && sameDocument(config.restarted.mine, data.document)) {
+    config.restarted = null;
+  }
+}
+
+// Answers config.restarted: this page's version back as an edit, or the
+// host's, which is what the page shows meanwhile.
+export function resolveRestart(keepMine: boolean): void {
+  if (keepMine && config.restarted) config.doc = config.restarted.mine;
+
+  config.restarted = null;
+}
+
 export async function loadConfig(): Promise<void> {
   try {
     // Before the document, so everything rendered from it has the schema.
     await loadSchema();
     const data = await getConfig();
+    keepLostWork(data);
     lastSynced = JSON.stringify(data.document);
     config.doc = data.document;
     config.revision = data.state.revision;
@@ -197,10 +260,11 @@ async function putDoc(json: string): Promise<boolean> {
   }
 
   if (answer.response.status === 409) {
-    // Another tab edited first. Take the host's version rather than
-    // clobbering it.
-    config.error = app.editedElsewhere;
+    // Another tab edited first, or the host restarted (loadConfig finds
+    // out). Take the host's version rather than clobbering it.
+    const run = config.state?.run;
     await loadConfig();
+    if (config.state?.run === run) config.error = app.editedElsewhere;
 
     return true;
   }
@@ -242,6 +306,13 @@ $effect.root(() => {
   // waiting to be retried (a reload would drop it).
   $effect(() => {
     return onTopic("config.state", (state) => {
+      // The host restarted: loadConfig compares with the state before.
+      if (config.doc && config.state && config.state.run !== state.run) {
+        void loadConfig();
+
+        return;
+      }
+
       config.state = state;
 
       if (

@@ -27,8 +27,9 @@ const doc = () => ({
   field: { fieldLength: 9000 },
   cameras: [{ cameraId: 0 }],
 });
-const state = (revision: number) => ({
+const state = (revision: number, run = "a") => ({
   revision,
+  run,
   path: "/cfg/vision.yml",
   changes: [],
   cameras: [],
@@ -324,6 +325,114 @@ describe("edits", () => {
 
     expect(sent("PUT", "/api/config")).toHaveLength(4);
     expect(config.error).toBe(app.notSent);
+  });
+});
+
+describe("a host restart", () => {
+  const changed = [{ path: "field.field_length" }];
+  const hostHas = (fieldLength: number, over: object = {}, run = "b"): void => {
+    reply("GET", "/api/config", {
+      status: 200,
+      body: {
+        document: { ...doc(), field: { fieldLength } },
+        state: { ...state(90, run), ...over },
+      },
+    });
+  };
+
+  async function editedThenRestarted(): Promise<Config> {
+    hostHas(9100, { changes: changed }, "a");
+    const mod = await loaded();
+    hostHas(9000);
+    await mod.loadConfig();
+
+    return mod;
+  }
+
+  it("asks about unsaved changes, showing the host's meanwhile", async () => {
+    const { config, resolveRestart } = await editedThenRestarted();
+
+    expect(docOf(config).field.fieldLength).toBe(9000);
+    expect(config.restarted).toMatchObject({
+      mine: { field: { fieldLength: 9100 } },
+      changes: changed,
+      unsent: false,
+    });
+    expect(config.restarted).not.toHaveProperty("from");
+
+    resolveRestart(true);
+    await settle(300);
+
+    expect(config.restarted).toBeNull();
+    expect(sent("PUT", "/api/config").at(-1)?.body).toMatchObject({
+      revision: 90,
+      document: { field: { fieldLength: 9100 } },
+    });
+  });
+
+  it("drops them when the host's are kept", async () => {
+    const { config, resolveRestart } = await editedThenRestarted();
+
+    resolveRestart(false);
+    await settle(1000);
+
+    expect(config.restarted).toBeNull();
+    expect(docOf(config).field.fieldLength).toBe(9000);
+    expect(sent("PUT", "/api/config")).toEqual([]);
+  });
+
+  it("asks about an edit the host never got, not saying another page edited", async () => {
+    const { config } = await loaded();
+    reply("PUT", "/api/config", new TypeError("Failed to fetch"), {
+      status: 409,
+      body: { error: "stale", message: "stale" },
+    });
+    docOf(config).field.fieldLength = 9200;
+    await settle(300);
+    expect(config.error).toBe(app.notSent);
+
+    hostHas(9000);
+    await settle(2000);
+
+    expect(config.error).toBeNull();
+    expect(config.restarted).toMatchObject({
+      mine: { field: { fieldLength: 9200 } },
+      changes: [],
+      unsent: true,
+    });
+    await settle(5000);
+    expect(sent("PUT", "/api/config")).toHaveLength(2);
+  });
+
+  it("just takes the host's when nothing was lost", async () => {
+    const { config, loadConfig } = await loaded();
+    hostHas(9500); // edited on disk while it was down
+    await loadConfig();
+
+    expect(config.restarted).toBeNull();
+    expect(docOf(config).field.fieldLength).toBe(9500);
+  });
+
+  it("stops asking once the host has the changes again", async () => {
+    const { config, loadConfig } = await editedThenRestarted();
+    hostHas(9100);
+    await loadConfig();
+
+    expect(config.restarted).toBeNull();
+  });
+
+  it("keeps the first version through a second restart, and says if the file changed", async () => {
+    const { config, loadConfig } = await editedThenRestarted();
+    hostHas(9000, { path: "/cfg/other.yml" }, "c");
+    await loadConfig();
+    expect(config.restarted?.mine.field.fieldLength).toBe(9100);
+
+    vi.resetModules();
+    hostHas(9100, { changes: changed }, "a");
+    const other = await loaded();
+    hostHas(9000, { path: "/cfg/other.yml" });
+    await other.loadConfig();
+    expect(other.config.restarted?.from).toBe("/cfg/vision.yml");
   });
 });
 

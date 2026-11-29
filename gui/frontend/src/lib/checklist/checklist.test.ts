@@ -49,6 +49,7 @@ function state(
     file: over.path ?? "vision.yml",
     firstRun: over.firstRun ?? false,
     revision: 1,
+    run: "a",
     changes: Array.from({ length: over.changes ?? 0 }, (_, i): Change => ({
       path: `p${String(i)}`,
       jsonPath: `p${String(i)}`,

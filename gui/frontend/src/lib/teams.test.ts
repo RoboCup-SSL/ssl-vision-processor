@@ -47,6 +47,7 @@ function unsavedChanges(...paths: string[]): void {
     file: "vision.yml",
     firstRun: false,
     revision: 1,
+    run: "a",
     changes: paths.map((path): Change => ({
       path,
       jsonPath: path,

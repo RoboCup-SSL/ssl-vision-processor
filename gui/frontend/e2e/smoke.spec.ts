@@ -271,6 +271,9 @@ test("a configuration can be saved under another name, and loaded again", async 
       await choose("Save as…");
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel("File name").fill("copy.yml");
+      // Outlasts the state the host publishes every second.
+      await page.waitForTimeout(1500);
+      await expect(dialog.getByLabel("File name")).toHaveValue("copy.yml");
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       expect(readFileSync(copy, "utf8")).toContain("field_width: 6100");

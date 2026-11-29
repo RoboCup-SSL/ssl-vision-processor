@@ -7,3 +7,17 @@ export function without<T>(
 ): Record<string, T> {
   return Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => k !== key));
 }
+
+// JSON with object keys sorted, so the same settings fingerprint the same
+// whatever order the host or a preset happened to list them in.
+export function stableJSON(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a.localeCompare(b),
+          ),
+        )
+      : v,
+  );
+}

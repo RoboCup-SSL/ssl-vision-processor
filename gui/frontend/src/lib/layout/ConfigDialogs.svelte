@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { plural } from "../text/common";
   import StatusAlert from "../StatusAlert.svelte";
   import RichText from "../RichText.svelte";
@@ -11,6 +12,7 @@
     saveConfigAs,
     loadConfigFrom,
     reloadFromDisk,
+    resolveRestart,
   } from "../config.svelte";
   import { fileDialogs } from "./fileDialogs.svelte";
   import ChangeList from "./ChangeList.svelte";
@@ -32,13 +34,23 @@
 
   let nameInput = $state("");
 
+  // Only on opening: the state arrives anew every second, and would undo what
+  // is being typed.
   $effect(() => {
     if (fileDialogs.saveAs || fileDialogs.load) {
-      nameInput = config.state?.file ?? "";
+      nameInput = untrack(() => config.state?.file) ?? "";
     }
   });
 
   function onKeydown(e: KeyboardEvent): void {
+    // permanent refuses the first Escape only: Chrome closes a dialog on the
+    // second whatever it's told, and this one needs an answer.
+    if (e.key === "Escape" && config.restarted) {
+      e.preventDefault();
+
+      return;
+    }
+
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
       fileDialogs.save = true;
@@ -263,6 +275,57 @@
     <Button
       disabled={Boolean(external?.error) || config.busy}
       onclick={reloadFromDisk}>Load from disk</Button
+    >
+  </div>
+</Modal>
+
+<Modal
+  open={config.restarted !== null}
+  permanent
+  outsideclose={false}
+  title={text.restarted.title}
+  size="lg"
+  class={MODAL_CLASS}
+  dismissable={false}
+>
+  {#if config.restarted}
+    <P class="text-sm">{text.restarted.lost}</P>
+
+    {#if config.restarted.changes.length > 0}
+      <ChangeList changes={config.restarted.changes} />
+    {/if}
+    {#if config.restarted.unsent}
+      <P class="text-sm">{text.restarted.unsent}</P>
+    {/if}
+    {#if config.restarted.from}
+      <StatusAlert color="yellow" class="p-2 text-sm">
+        <RichText
+          text={text.restarted.otherFile(
+            config.restarted.from,
+            config.state?.path ?? "",
+          )}
+        />
+      </StatusAlert>
+    {/if}
+
+    <P class="text-sm text-gray-600 dark:text-gray-400">
+      {text.restarted.choice}
+    </P>
+  {/if}
+
+  <div
+    class="flex justify-end gap-2 border-t border-gray-200 dark:border-gray-700 pt-4"
+  >
+    <Button
+      color="alternative"
+      onclick={() => {
+        resolveRestart(false);
+      }}>{text.restarted.theirs}</Button
+    >
+    <Button
+      onclick={() => {
+        resolveRestart(true);
+      }}>{text.restarted.mine}</Button
     >
   </div>
 </Modal>
