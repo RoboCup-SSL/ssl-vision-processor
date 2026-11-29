@@ -1,0 +1,67 @@
+.\" vision_processor's man page, installed by the ssl-vision-processor package.
+.TH VISION_PROCESSOR 1 "" "ssl-vision-processor" "RoboCup SSL"
+.SH NAME
+vision_processor \- RoboCup SSL camera processing for one camera
+.SH SYNOPSIS
+.B vision_processor
+.RI [ config.yml ]
+.SH DESCRIPTION
+.B vision_processor
+reads one camera, finds the robots and the ball in its picture, and publishes
+their positions over multicast as SSL vision packets, with a debug video
+stream. Run one per camera.
+.PP
+Its only argument is the camera's configuration file,
+.I config.yml
+in the working folder if none is given. Thresholds, tracking limits and colors
+in it are picked up live when the file changes; the camera, geometry, network
+and stream sections need a restart.
+.PP
+It writes debug images to
+.I img/
+in the working folder, which must exist, and reads the robot height table from
+.B bot_heights_file
+in the configuration
+.RI ( robot-heights.yml
+in the working folder if not set).
+.SH SERVICES
+On a machine set up with the package, each camera runs as its own service:
+.B ssl-vision-processor@N
+for camera N, as the rcssl-vp user, configured in
+.IR /etc/rcssl/vision-processor/camN.yml ,
+with
+.I /var/lib/rcssl/vision-processor/camN
+as its working folder. Set cameras up with
+.BR ssl-vision-processor-cameras (1)
+or
+.BR "sudo dpkg-reconfigure ssl-vision-processor" .
+Its log:
+.BR "journalctl -u ssl-vision-processor@N" .
+.SH OPENCL
+.B vision_processor
+needs an OpenCL driver. It takes the first GPU it finds, on any platform, and
+otherwise any device, such as PoCL on the CPU, which works but is much slower.
+Its log says which: the
+.B Using device:
+line. The CPU fallback doesn't work yet on Ubuntu 26.04, or on 22.04 with CPUs
+newer than its PoCL: those need a GPU's OpenCL driver.
+.B ssl-vision-processor-cameras opencl
+shows the GPUs and OpenCL drivers installed, and the package a GPU is missing.
+Environment for every camera service, such as
+.BR RUSTICL_ENABLE ,
+goes in
+.IR /etc/default/ssl-vision-processor .
+.SH FILES
+.TP
+.I /usr/share/doc/ssl-vision-processor/examples/config.yml
+Every configuration key, with its default.
+.TP
+.I /usr/share/ssl-vision-processor/robot-heights.yml
+The league's robot height table.
+.TP
+.I /usr/share/doc/ssl-vision-processor/camera_ids.png
+How the league numbers cameras over a field.
+.SH SEE ALSO
+.BR ssl-vision-processor-cameras (1),
+.BR ssl-vision-processor-gui (1),
+.I /usr/share/doc/ssl-vision-processor/README.md

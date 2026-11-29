@@ -1,0 +1,9 @@
+# Installed by ssl-vision-processor. The camera services run as rcssl-vp with
+# the video group, so each camera family's device nodes must belong to it.
+# Ubuntu's own rules already give V4L devices to video; this makes it explicit,
+# whatever else changes.
+#
+# One file per camera family, 70-ssl-vision-processor-<family>.rules: a
+# package for a camera SDK adds its own, and the package's postinst reloads
+# udev and re-triggers that family's devices.
+SUBSYSTEM=="video4linux", GROUP="video", MODE="0660"

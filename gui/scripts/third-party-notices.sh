@@ -34,9 +34,9 @@ echo "Third-party software in ssl-vision-processor-gui"
 # web page contain code generated from proto/.
 printf '\n================================================================\n%s\n' "SSL protocol definitions (proto/)"
 printf '================================================================\n\n'
-echo "Compiled in as generated code. Used under the MIT License with the original authors' permission."
+echo "Compiled in as generated code, under the MIT License."
 echo
-cat ../proto/LICENSE-MIT
+cat ../proto/LICENSE
 
 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/ssl-vision-processor-gui |
 	sort -u |

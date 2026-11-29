@@ -1,0 +1,52 @@
+#!/bin/sh
+set -e
+
+package=ssl-vision-processor
+
+case "$1" in
+configure | abort-upgrade | abort-deconfigure | abort-remove)
+	systemd-sysusers /usr/lib/sysusers.d/$package.conf
+
+	# The camera families' udev rules, for cameras already plugged in. Not in
+	# a container or chroot without udev.
+	if [ -S /run/udev/control ]; then
+		udevadm control --reload-rules || true
+		udevadm trigger --action=change --subsystem-match=video4linux --subsystem-match=firewire || true
+	fi
+
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload >/dev/null || true
+	fi
+
+	if [ "$1" = configure ] && { [ -z "$2" ] || [ -n "${DEBCONF_RECONFIGURE:-}" ]; }; then
+		# A new install or dpkg-reconfigure: apply the answers.
+		. /usr/share/debconf/confmodule
+		db_get $package/service
+		service="$RET"
+		db_get $package/cameras
+		cameras=$(printf '%s' "$RET" | tr -d ,)
+		# debconf reads this script's stdout as its protocol until db_stop, so
+		# stop it before running anything that prints.
+		db_stop
+
+		# One argument per camera.
+		# shellcheck disable=SC2086
+		/usr/lib/$package/configure-service "$service" $cameras
+	elif [ -d /run/systemd/system ]; then
+		# An upgrade, or an aborted one: every camera stays enabled or not as
+		# the admin last had it, and the running ones restart on the new
+		# binary.
+		for id in 0 1 2 3 4 5 6 7; do
+			if systemctl --quiet is-active $package@$id.service; then
+				deb-systemd-invoke restart $package@$id.service >/dev/null || true
+			fi
+		done
+	fi
+
+	# Says which OpenCL driver a GPU here is missing, if any: without one,
+	# vision_processor runs on the CPU (PoCL), much slower.
+	ssl-vision-processor-cameras opencl --hint || true
+	;;
+esac
+
+exit 0

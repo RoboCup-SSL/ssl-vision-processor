@@ -1,0 +1,137 @@
+# vision_processor's .deb, built by nfpm (pinned in this folder's go.mod) inside
+# an Ubuntu build container: packaging/build-deb.sh. build-in-container.sh
+# fills in the @...@ values, since nfpm only expands the environment in a few
+# fields, and replaces the @SHLIBS@ line with the libraries the binary links
+# against on that release, as dpkg-shlibdeps finds them. Paths are relative to
+# this folder.
+
+name: ssl-vision-processor
+arch: amd64
+platform: linux
+version: "@VERSION@"
+version_schema: none
+# Every file's date: the last commit's, so rebuilding a commit gives the same
+# package.
+mtime: "@MTIME@"
+section: misc
+priority: optional
+maintainer: "@MAINTAINER@"
+homepage: https://github.com/RoboCup-SSL/ssl-vision-processor
+license: Apache-2.0
+description: |-
+  SSL Vision Processor, the RoboCup SSL's camera processing
+  vision_processor finds the robots and the ball in one camera's picture and
+  publishes their positions, and a debug video stream, over multicast. It
+  replaces ssl-vision's processing.
+  .
+  Each camera runs as its own service. The setup questions choose which
+  cameras this machine runs as system services; ssl-vision-processor-cameras
+  sets them up later, and as your own user services.
+  .
+  Cameras: V4L (webcams, capture cards, video files) and FireWire (IIDC).
+  It needs an OpenCL driver: a GPU's is much faster than PoCL on the CPU,
+  which is installed when no other is.
+  .
+  The browser interface is packaged separately, as ssl-vision-processor-gui.
+
+depends:
+  # @SHLIBS@
+  # The CPU fallback unless another OpenCL driver is installed.
+  - pocl-opencl-icd | opencl-icd
+  - systemd
+  - debconf (>= 0.5) | debconf-2.0
+
+contents:
+  - src: "@STAGE@/vision_processor"
+    dst: /usr/bin/vision_processor
+    file_info:
+      mode: 0755
+  - src: ssl-vision-processor-cameras
+    dst: /usr/bin/ssl-vision-processor-cameras
+    file_info:
+      mode: 0755
+  - src: configure-service
+    dst: /usr/lib/ssl-vision-processor/configure-service
+    file_info:
+      mode: 0755
+  - src: ssl-vision-processor@.service
+    dst: /usr/lib/systemd/system/ssl-vision-processor@.service
+    file_info:
+      mode: 0644
+  - src: ssl-vision-processor@.user.service
+    dst: /usr/lib/systemd/user/ssl-vision-processor@.service
+    file_info:
+      mode: 0644
+  - src: sysusers.conf
+    dst: /usr/lib/sysusers.d/ssl-vision-processor.conf
+    file_info:
+      mode: 0644
+  - src: udev/70-ssl-vision-processor-v4l.rules
+    dst: /usr/lib/udev/rules.d/70-ssl-vision-processor-v4l.rules
+    file_info:
+      mode: 0644
+  - src: udev/70-ssl-vision-processor-iidc.rules
+    dst: /usr/lib/udev/rules.d/70-ssl-vision-processor-iidc.rules
+    file_info:
+      mode: 0644
+  - src: default
+    dst: /etc/default/ssl-vision-processor
+    type: config
+    file_info:
+      mode: 0644
+  - src: ../robot-heights.yml
+    dst: /usr/share/ssl-vision-processor/robot-heights.yml
+    file_info:
+      mode: 0644
+  # Debian requires a changelog in every package. It's one entry, for the
+  # version built (packaging/changelog), pointing at the release notes.
+  - src: "@STAGE@/changelog.gz"
+    dst: /usr/share/doc/ssl-vision-processor/changelog.gz
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/ssl-vision-processor/copyright
+    file_info:
+      mode: 0644
+  - src: ../README.md
+    dst: /usr/share/doc/ssl-vision-processor/README.md
+    file_info:
+      mode: 0644
+  - src: ../camera_ids.png
+    dst: /usr/share/doc/ssl-vision-processor/camera_ids.png
+    file_info:
+      mode: 0644
+  - src: ../line_corners.png
+    dst: /usr/share/doc/ssl-vision-processor/line_corners.png
+    file_info:
+      mode: 0644
+  - src: ../config/legacy/config.yml
+    dst: /usr/share/doc/ssl-vision-processor/examples/config.yml
+    file_info:
+      mode: 0644
+  - src: ../config/legacy/config-minimal.yml
+    dst: /usr/share/doc/ssl-vision-processor/examples/config-minimal.yml
+    file_info:
+      mode: 0644
+  - src: "@STAGE@/vision_processor.1.gz"
+    dst: /usr/share/man/man1/vision_processor.1.gz
+    file_info:
+      mode: 0644
+  - src: "@STAGE@/ssl-vision-processor-cameras.1.gz"
+    dst: /usr/share/man/man1/ssl-vision-processor-cameras.1.gz
+    file_info:
+      mode: 0644
+  - src: lintian-overrides
+    dst: /usr/share/lintian/overrides/ssl-vision-processor
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: debian/postinst
+  preremove: debian/prerm
+  postremove: debian/postrm
+
+deb:
+  scripts:
+    templates: debian/templates
+    config: debian/config

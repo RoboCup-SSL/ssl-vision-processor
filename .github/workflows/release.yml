@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a v* tag builds that version of the GUI host: the static binary, its
-# tarball, the .deb packages and SHA256SUMS, as a draft GitHub Release. Only
+# Pushing a v* tag builds that version of the GUI host (the static binary, its
+# tarball and .deb packages) and of vision_processor (a .deb per Ubuntu LTS),
+# with SHA256SUMS, as a draft GitHub Release. Only
 # maintainers see a draft: install it, then publish it by hand. A tag with a
 # suffix (v2.0.0-alpha.1, -rc.1) is marked as a pre-release.
 on:
@@ -12,8 +13,39 @@ permissions:
   contents: write
 
 jobs:
+  cv:
+    name: Release (vision_processor, Ubuntu ${{ matrix.release }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        release: ["22.04", "24.04", "26.04"]
+    steps:
+      # The version comes from git describe, which needs the tags.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packaging/go.mod
+          cache-dependency-path: packaging/go.sum
+
+      - name: Build and check
+        run: |
+          packaging/build-deb.sh "${{ matrix.release }}"
+          packaging/deb-check-container.sh "${{ matrix.release }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv-deb-${{ matrix.release }}
+          path: build-deb/*.deb
+          if-no-files-found: error
+
   gui:
     name: Release (gui)
+    # Drafts the release with every package, so it waits for vision_processor's.
+    needs: cv
     runs-on: ubuntu-24.04
     steps:
       # The version comes from git describe, which needs the tags.
@@ -46,7 +78,15 @@ jobs:
           lintian --fail-on error,warning gui/bin/deb/*.deb
           sudo gui/scripts/deb-check.sh gui/bin/deb/*_amd64.deb "$GITHUB_REF_NAME"
           cp gui/bin/deb/*.deb gui/bin/release/
-          cd gui/bin/release && sha256sum *.tar.gz *-bin *.deb > SHA256SUMS
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cv-deb-*
+          path: gui/bin/release
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd gui/bin/release && sha256sum *.tar.gz *-bin *.deb > SHA256SUMS
 
       - name: Draft the release
         env:

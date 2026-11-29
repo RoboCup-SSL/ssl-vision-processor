@@ -131,6 +131,8 @@ foreach(input_file IN LISTS CL_KERNELS)
     string(APPEND CL_KERNEL_ASM ".global kernel_${input_filename_cname}\n.type kernel_${input_filename_cname}, @object\nkernel_${input_filename_cname}:\n\t.incbin \"${CMAKE_SOURCE_DIR}/${input_file}\"\n\t.byte 0\n\n")
     string(APPEND CL_KERNEL_HEADER "extern const char kernel_${input_filename_cname}[];\n")
 endforeach()
+# Without this note the linker gives the whole program an executable stack.
+string(APPEND CL_KERNEL_ASM ".section .note.GNU-stack,\"\",@progbits\n")
 
 # Don't override cl_kernels.h or cl_kernels.S if already up-to-date to prevent unnecessary recompilation
 set(CL_KERNEL_H "${GENERATED_DIR}/cl_kernels.h")

@@ -1,0 +1,514 @@
+#!/bin/sh
+# Sets up which cameras this machine runs, each as its own vision_processor
+# service: a system service (ssl-vision-processor@N, as rcssl-vp) or, with
+# --user, your own user service. The package's setup questions (sudo
+# dpkg-reconfigure ssl-vision-processor) run this too. See
+# man ssl-vision-processor-cameras.
+set -e
+
+prog=ssl-vision-processor-cameras
+heights=/usr/share/ssl-vision-processor/robot-heights.yml
+
+usage() {
+	cat >&2 <<EOF
+usage: $prog [--user] list
+       $prog [--user] add [--now | --boot | --no-start] <camera> [<source>]
+       $prog [--user] remove <camera>
+       $prog [--user] source <camera>
+       $prog [--user] ready <camera>
+       $prog devices
+       $prog opencl
+
+<camera> is the league's camera ID, 0 to 7. <source> is a video device
+(/dev/v4l/by-id/... is stable across replugging, /dev/video0 isn't), a video
+file or stream URL for testing, firewire:N for the Nth FireWire camera, or
+none. A camera without one is set up, but its service doesn't start until it
+has one.
+
+Without --user, the cameras are system services, configured in
+/etc/rcssl/vision-processor/cam<camera>.yml: run it with sudo. With --user,
+they're your own, configured in ~/.config/rcssl/vision-processor.
+EOF
+	exit 2
+}
+
+die() {
+	echo "$prog: $*" >&2
+	exit 1
+}
+
+note() {
+	echo "$prog: $*" >&2
+}
+
+mode=system
+mode_flag=""
+case "${1:-}" in
+--user)
+	mode=user
+	mode_flag=" --user"
+	shift
+	;;
+--system) shift ;;
+-h | --help | "") usage ;;
+esac
+cmd="$1"
+shift
+
+if [ "$mode" = user ]; then
+	[ "$(id -u)" -ne 0 ] || die "--user sets up your own services: run it without sudo"
+	confdir="${XDG_CONFIG_HOME:-$HOME/.config}/rcssl/vision-processor"
+	systemd_up=true
+	sctl() { systemctl --user "$@"; }
+else
+	confdir=/etc/rcssl/vision-processor
+	systemd_up=false
+	[ ! -d /run/systemd/system ] || systemd_up=true
+	sctl() { systemctl "$@"; }
+fi
+
+check_id() {
+	case "$1" in
+	[0-7]) ;;
+	*) die "the camera is its league camera ID, 0 to 7, not '$1'" ;;
+	esac
+}
+
+conf_of() {
+	echo "$confdir/cam$1.yml"
+}
+
+unit_of() {
+	echo "ssl-vision-processor@$1.service"
+}
+
+need_root() {
+	[ "$(id -u)" -eq 0 ] || die "system cameras need root: sudo $prog $cmd ..., or --user for your own"
+}
+
+# yaml_quote prints $1 as a single-quoted YAML string.
+yaml_quote() {
+	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
+}
+
+# camera_lines prints the camera section's lines for a source.
+camera_lines() {
+	case "$1" in
+	none) printf '  driver: DUMMY\n' ;;
+	firewire:*)
+		n="${1#firewire:}"
+		case "$n" in
+		"" | *[!0-9]*) die "firewire:N counts FireWire cameras from 0, not '$1'" ;;
+		esac
+		printf '  driver: DC1394\n  id: %s\n' "$n"
+		;;
+	/* | *://*)
+		printf '  driver: OPENCV\n  device: %s\n' "$(yaml_quote "$1")"
+		;;
+	*) die "the source is a full path, such as /dev/video0, a URL, firewire:N or none, not '$1'" ;;
+	esac
+}
+
+# source_of prints the source a config file's camera section names, in add's
+# form: a path, firewire:N, none, or the driver's name for other drivers.
+source_of() {
+	awk '
+		function value(line) {
+			sub(/^[ \t]+[a-z_]+:[ \t]*/, "", line)
+			sub(/[ \t]+#.*$/, "", line)
+			if (line ~ /^'\''.*'\''$/) {
+				line = substr(line, 2, length(line) - 2)
+				gsub(/'\'''\''/, "'\''", line)
+			} else if (line ~ /^".*"$/) {
+				line = substr(line, 2, length(line) - 2)
+			}
+			return line
+		}
+		/^[^ \t#]/ { incam = ($0 ~ /^camera:/); next }
+		incam && /^[ \t]+driver:/ { driver = value($0) }
+		incam && /^[ \t]+device:/ { device = value($0) }
+		incam && /^[ \t]+path:/ { path = value($0) }
+		incam && /^[ \t]+id:/ { id = value($0) }
+		END {
+			if (device == "") device = path
+			if (id == "") id = 0
+			if (driver == "DUMMY") print "none"
+			else if (driver == "DC1394") print "firewire:" id
+			else if (driver == "OPENCV") print (device == "" ? "/dev/video" id : device)
+			else if (driver == "") print "SPINNAKER:" id
+			else print driver ":" id
+		}
+	' "$1"
+}
+
+# write_config writes camera $1's config for source $2. A file that exists
+# keeps everything but cam_id and the camera section's driver, device and id.
+write_config() {
+	conf=$(conf_of "$1")
+	lines=$(camera_lines "$2")
+	mkdir -p "$confdir"
+	tmp=$(mktemp "$conf.XXXXXX")
+	if [ -f "$conf" ]; then
+		ID="$1" LINES="$lines" awk '
+			/^cam_id:/ { print "cam_id: " ENVIRON["ID"]; sawid = 1; next }
+			/^camera:/ { print "camera:"; print ENVIRON["LINES"]; done = 1; incam = 1; next }
+			/^[^ \t#]/ { incam = 0 }
+			incam && /^[ \t]+(driver|device|path|id):/ { next }
+			{ print }
+			END {
+				if (!sawid) print "cam_id: " ENVIRON["ID"]
+				if (!done) { print ""; print "camera:"; print ENVIRON["LINES"] }
+			}
+		' "$conf" >"$tmp"
+	else
+		cat >"$tmp" <<EOF
+# Camera $1 on this machine, for ssl-vision-processor@$1.service. Written by
+# $prog, and yours to edit: setting the camera's source
+# again with it only rewrites cam_id and the camera section's driver, device
+# and id.
+#
+# Every key, with its default, is in
+# /usr/share/doc/ssl-vision-processor/examples/config.yml. Until
+# vision_processor takes its configuration over the network, the rest of the
+# camera's setup goes here too: geometry, colors, thresholds.
+
+cam_id: $1
+bot_heights_file: $heights
+
+camera:
+$lines
+
+# Where detections are published and the game controller is heard. These are
+# the league's defaults.
+#network:
+#  vision_ip: 224.5.23.2
+#  vision_port: 10006
+#  gc_ip: 224.5.23.1
+#  gc_port: 10003
+EOF
+	fi
+	chmod 644 "$tmp"
+	mv "$tmp" "$conf"
+}
+
+is_enabled() {
+	sctl --quiet is-enabled "$(unit_of "$1")" 2>/dev/null
+}
+
+is_active() {
+	$systemd_up && sctl --quiet is-active "$(unit_of "$1")" 2>/dev/null
+}
+
+cmd_list() {
+	[ $# -eq 0 ] || usage
+	printf '%-7s %-9s %-11s %s\n' CAMERA ENABLED STATE SOURCE
+	for id in 0 1 2 3 4 5 6 7; do
+		conf=$(conf_of "$id")
+		enabled=no
+		! is_enabled "$id" || enabled=yes
+		[ -f "$conf" ] || [ "$enabled" = yes ] || continue
+		state=-
+		if $systemd_up; then
+			state=$(sctl is-active "$(unit_of "$id")" 2>/dev/null || true)
+		fi
+		source="(no $conf)"
+		[ ! -f "$conf" ] || source=$(source_of "$conf")
+		printf '%-7s %-9s %-11s %s\n' "$id" "$enabled" "${state:--}" "$source"
+	done
+}
+
+# check_user_groups warns about groups a user service needs.
+check_user_groups() {
+	groups=" $(id -nG) "
+	for g in video render; do
+		case "$groups" in
+		*" $g "*) ;;
+		*) note "you're not in the $g group, which the camera ($g=video) or GPU ($g=render) may need: sudo usermod -aG $g $(id -un), then log in again" ;;
+		esac
+	done
+}
+
+cmd_add() {
+	when=now
+	case "${1:-}" in
+	--now | --boot | --no-start)
+		when="${1#--}"
+		shift
+		;;
+	esac
+	[ $# -eq 1 ] || [ $# -eq 2 ] || usage
+	check_id "$1"
+	[ "$mode" = user ] || need_root
+	source="${2:-}"
+	[ -z "$source" ] || camera_lines "$source" >/dev/null
+
+	# Obvious conflicts only: the same source for another camera here that's
+	# enabled or running (a removed camera keeps its file), or this camera as
+	# the other kind of service.
+	if [ -n "$source" ] && [ "$source" != none ]; then
+		for other in 0 1 2 3 4 5 6 7; do
+			[ "$other" != "$1" ] || continue
+			is_enabled "$other" || is_active "$other" || continue
+			conf=$(conf_of "$other")
+			if [ -f "$conf" ] && [ "$(source_of "$conf")" = "$source" ]; then
+				die "camera $other already uses $source ($conf): remove it first, or choose another source"
+			fi
+		done
+	fi
+	if [ "$mode" = user ]; then
+		if systemctl --quiet is-enabled "$(unit_of "$1")" 2>/dev/null ||
+			systemctl --quiet is-active "$(unit_of "$1")" 2>/dev/null; then
+			die "camera $1 is already a system service on this machine: sudo $prog remove $1 first"
+		fi
+		check_user_groups
+	fi
+
+	# Without a source, a new camera gets none and one that exists keeps its
+	# own.
+	conf=$(conf_of "$1")
+	if [ -n "$source" ] || [ ! -f "$conf" ]; then
+		write_config "$1" "${source:-none}"
+	fi
+	source=$(source_of "$conf")
+	note "camera $1: $source, in $conf"
+
+	unit=$(unit_of "$1")
+	if [ "$when" != no-start ]; then
+		sctl enable --quiet "$unit"
+	fi
+	if ! ready "$1"; then
+		if [ "$when" != no-start ]; then
+			note "camera $1 starts once it has a source: $prog${mode_flag} devices lists them, $prog${mode_flag} add $1 <source> sets one"
+		fi
+		if is_active "$1"; then
+			sctl stop "$unit"
+		fi
+		return 0
+	fi
+	case "$when" in
+	no-start) ;;
+	boot)
+		# Picks up the new source.
+		if is_active "$1"; then
+			sctl restart "$unit"
+		fi
+		;;
+	now)
+		if $systemd_up; then
+			sctl restart "$unit"
+		fi
+		;;
+	esac
+
+	if [ "$mode" = user ] && [ "$when" != no-start ] &&
+		[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ]; then
+		note "camera $1 stops when you log out. To keep it running: loginctl enable-linger"
+	fi
+}
+
+# ready says whether camera $1 has a source this build can open.
+ready() {
+	conf=$(conf_of "$1")
+	[ -f "$conf" ] || return 1
+	case "$(source_of "$conf")" in
+	none | SPINNAKER:* | MVIMPACT:*) return 1 ;;
+	esac
+	return 0
+}
+
+# cmd_ready is the services' ExecCondition: a camera without a source is
+# skipped, not started to fail and restart again and again.
+cmd_ready() {
+	[ $# -eq 1 ] || usage
+	check_id "$1"
+	if ! ready "$1"; then
+		conf=$(conf_of "$1")
+		echo "camera $1 has no source yet, so it isn't started: set one with $prog${mode_flag} add $1 <source> ($conf)" >&2
+		exit 1
+	fi
+}
+
+cmd_remove() {
+	[ $# -eq 1 ] || usage
+	check_id "$1"
+	[ "$mode" = user ] || need_root
+	unit=$(unit_of "$1")
+	if $systemd_up; then
+		sctl disable --quiet --now "$unit" 2>/dev/null || true
+	else
+		sctl disable --quiet "$unit" 2>/dev/null || true
+	fi
+	conf=$(conf_of "$1")
+	if [ -f "$conf" ]; then
+		note "camera $1 stopped and disabled. Its configuration is kept: $conf"
+	fi
+}
+
+cmd_source() {
+	[ $# -eq 1 ] || usage
+	check_id "$1"
+	conf=$(conf_of "$1")
+	[ -f "$conf" ] || die "camera $1 isn't set up: no $conf"
+	source_of "$conf"
+}
+
+cmd_devices() {
+	[ $# -eq 0 ] || usage
+	found=false
+	echo "Video devices (OPENCV):"
+	for sys in /sys/class/video4linux/video*; do
+		[ -e "$sys" ] || continue
+		# A camera's first node is the one with the picture; others carry
+		# metadata.
+		[ "$(cat "$sys/index" 2>/dev/null || echo 0)" = 0 ] || continue
+		dev="/dev/${sys##*/}"
+		name=$(cat "$sys/name" 2>/dev/null || true)
+		stable=""
+		for link in /dev/v4l/by-id/* /dev/v4l/by-path/*; do
+			[ -e "$link" ] || continue
+			if [ "$(readlink -f "$link")" = "$dev" ]; then
+				stable="$link"
+				break
+			fi
+		done
+		echo "  ${stable:-$dev}  ($dev${name:+, $name})"
+		found=true
+	done
+	$found || echo "  none"
+
+	echo "FireWire cameras (DC1394), counted in GUID order as vision_processor does:"
+	n=0
+	for guid_dev in $(for d in /sys/bus/firewire/devices/fw*; do
+		[ -e "$d/units" ] || continue
+		case "$(cat "$d/units" 2>/dev/null)" in
+		*0x00a02d:0x00010*) echo "$(cat "$d/guid")=${d##*/}" ;;
+		esac
+	done | sort); do
+		d="/sys/bus/firewire/devices/${guid_dev#*=}"
+		name="$(cat "$d/vendor_name" 2>/dev/null || true) $(cat "$d/model_name" 2>/dev/null || true)"
+		echo "  firewire:$n  (GUID ${guid_dev%%=*},$name)"
+		n=$((n + 1))
+	done
+	[ "$n" -gt 0 ] || echo "  none"
+}
+
+# gpu_vendors prints one line per GPU: its vendor's short name and kernel
+# driver.
+gpu_vendors() {
+	for card in /sys/class/drm/card[0-9]*; do
+		[ -e "$card/device/vendor" ] || continue
+		case "$card" in *-*) continue ;; esac # a connector, not a card
+		driver=$(basename "$(readlink "$card/device/driver" 2>/dev/null)" 2>/dev/null || true)
+		case "$(cat "$card/device/vendor")" in
+		0x8086) echo "intel $driver" ;;
+		0x1002) echo "amd $driver" ;;
+		0x10de) echo "nvidia $driver" ;;
+		*) echo "other $driver" ;;
+		esac
+	done | sort -u
+}
+
+has_icd() {
+	for f in "$@"; do
+		[ ! -e "/etc/OpenCL/vendors/$f" ] || return 0
+	done
+	return 1
+}
+
+# opencl_advice prints what's missing for each GPU, one line each.
+opencl_advice() {
+	gpu_vendors | while read -r vendor driver; do
+		case "$vendor" in
+		intel)
+			has_icd intel.icd intel64.icd ||
+				echo "Intel GPU without its OpenCL driver: sudo apt install intel-opencl-icd"
+			;;
+		amd)
+			if ! has_icd rusticl.icd amdocl64.icd amdocl64_*.icd mesa.icd; then
+				echo "AMD GPU without an OpenCL driver: sudo apt install mesa-opencl-icd, then RUSTICL_ENABLE=radeonsi in /etc/default/ssl-vision-processor (or install ROCm)"
+			fi
+			;;
+		nvidia)
+			if [ "$driver" = nouveau ]; then
+				echo "NVIDIA GPU on nouveau, which has no OpenCL: install NVIDIA's driver (sudo ubuntu-drivers install), which includes it"
+			elif ! has_icd nvidia.icd; then
+				echo "NVIDIA GPU without its OpenCL driver: install the libnvidia-compute package matching the NVIDIA driver"
+			fi
+			;;
+		esac
+	done
+
+	# Ubuntu 26.04's PoCL (6.0) can't run vision_processor yet: it refuses one
+	# of its image formats. Without another driver it fails at startup.
+	if [ "$(. /etc/os-release 2>/dev/null && echo "${VERSION_ID:-}")" = 26.04 ]; then
+		other=false
+		for icd in /etc/OpenCL/vendors/*.icd; do
+			[ -e "$icd" ] || continue
+			[ "${icd##*/}" = pocl.icd ] || other=true
+		done
+		$other || echo "On Ubuntu 26.04, vision_processor needs a GPU's OpenCL driver: the CPU fallback (PoCL) doesn't work with it yet"
+	fi
+}
+
+cmd_opencl() {
+	hint=false
+	case "${1:-}" in
+	--hint)
+		hint=true
+		shift
+		;;
+	esac
+	[ $# -eq 0 ] || usage
+	advice=$(opencl_advice)
+	if $hint; then
+		[ -z "$advice" ] || printf '%s\n' "$advice" | sed "s/^/$prog: /" >&2
+		return 0
+	fi
+
+	echo "GPUs:"
+	gpus=$(gpu_vendors)
+	if [ -n "$gpus" ]; then
+		printf '%s\n' "$gpus" | sed 's/^\([a-z]*\) \(.*\)/  \1 (kernel driver: \2)/'
+	else
+		echo "  none found"
+	fi
+	echo "OpenCL drivers installed (/etc/OpenCL/vendors):"
+	icds=$(cd /etc/OpenCL/vendors 2>/dev/null && ls ./*.icd 2>/dev/null | sed 's|^\./||' || true)
+	if [ -n "$icds" ]; then
+		printf '%s\n' "$icds" | sed 's/^/  /'
+	else
+		echo "  none"
+	fi
+	echo
+	echo "vision_processor takes the first OpenCL GPU, and otherwise any device:"
+	echo "PoCL (pocl.icd) runs on the CPU, which works but is much slower. Its"
+	echo "log's \"Using device:\" line says which it took."
+	if [ -n "$advice" ]; then
+		echo
+		printf '%s\n' "$advice"
+	fi
+	if [ "$mode" = user ] || [ "$(id -u)" -ne 0 ]; then
+		case " $(id -nG) " in
+		*" render "*) ;;
+		*) echo "You're not in the render group, which GPUs need for your own services: sudo usermod -aG render $(id -un)" ;;
+		esac
+	fi
+	if command -v clinfo >/dev/null; then
+		echo
+		echo "clinfo -l:"
+		clinfo -l 2>&1 | sed 's/^/  /'
+	else
+		echo "For every OpenCL device: sudo apt install clinfo, then clinfo -l"
+	fi
+}
+
+case "$cmd" in
+list) cmd_list "$@" ;;
+add) cmd_add "$@" ;;
+remove) cmd_remove "$@" ;;
+source) cmd_source "$@" ;;
+ready) cmd_ready "$@" ;;
+devices) cmd_devices "$@" ;;
+opencl) cmd_opencl "$@" ;;
+*) usage ;;
+esac

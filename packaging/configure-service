@@ -1,0 +1,51 @@
+#!/bin/sh
+# Applies the package's setup answers, on a new install and on
+# sudo dpkg-reconfigure ssl-vision-processor, which is how to change them. (An
+# upgrade doesn't run this; see postinst.)
+#
+#   configure-service none|boot|now [<camera> ...]
+#
+# Each camera listed is set up with ssl-vision-processor-cameras add, without a
+# source: a new camera's configuration has none yet, and one that exists keeps
+# its own. boot enables its service, restarting it if it's running; now also
+# starts it, if it has a source. Every other camera's system service, and with
+# none every camera's, is stopped and disabled. Configuration files are kept.
+#
+# A camera that can't be set up is reported and skipped: the package still
+# installs.
+set -e
+
+helper=ssl-vision-processor-cameras
+
+usage() {
+	echo "usage: $0 none|boot|now [<camera> ...]" >&2
+	exit 2
+}
+
+[ $# -ge 1 ] || usage
+service="$1"
+shift
+case "$service" in
+none | boot | now) ;;
+*) usage ;;
+esac
+
+kept=" "
+if [ "$service" != none ]; then
+	for id in "$@"; do
+		if $helper add "--$service" "$id"; then
+			kept="$kept$id "
+		else
+			echo "ssl-vision-processor: camera $id isn't set up. Try again with sudo $helper add $id" >&2
+		fi
+	done
+fi
+
+for id in 0 1 2 3 4 5 6 7; do
+	case "$kept" in *" $id "*) continue ;; esac
+	unit=ssl-vision-processor@$id.service
+	if systemctl --quiet is-enabled "$unit" 2>/dev/null ||
+		{ [ -d /run/systemd/system ] && systemctl --quiet is-active "$unit"; }; then
+		$helper remove "$id" || true
+	fi
+done

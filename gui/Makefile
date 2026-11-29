@@ -86,7 +86,7 @@ DEB_ARCHES ?= amd64 arm64
 DEB_DIR = bin/deb
 DEB_STAGE = $(DEB_DIR)/stage
 DEB_MTIME ?= $(shell git log -1 --format=%cI)
-DEB_MAINTAINER ?= Will Stuckey <guyfleeman@gmail.com>
+DEB_MAINTAINER ?= RoboCup SSL Technical Committee <rc-ssl-tc@lists.robocup.org>
 DEB_FILL = sed -e "s|@VERSION@|$(DEB_VERSION)|" -e "s|@MTIME@|$(DEB_MTIME)|" -e "s|@MAINTAINER@|$(DEB_MAINTAINER)|" \
 	-e "s|@COMMIT@|$$(git rev-parse --short HEAD)|" -e "s|@STAGE@|$(CURDIR)/$(DEB_STAGE)|" \
 	-e "s|@DATE@|$$(date -R -u -d @$$(git log -1 --format=%ct))|"

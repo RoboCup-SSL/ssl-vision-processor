@@ -16,8 +16,7 @@ License: Apache-2.0
 Files: proto/*
 Copyright: 2026 RoboCup Small Size League
 Comment: The SSL protocol definitions (the proto submodule), compiled into the
- binary and its web page as generated code. Used under the MIT License with
- the original authors' permission.
+ binary and its web page as generated code.
 License: Expat
  Permission is hereby granted, free of charge, to any person obtaining a copy
  of this software and associated documentation files (the "Software"), to deal

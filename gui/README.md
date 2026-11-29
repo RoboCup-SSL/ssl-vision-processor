@@ -44,14 +44,18 @@ These steps are for 64-bit Linux, tested on Ubuntu 24.04.
 4. Save when the wizard asks. **The GUI publishes nothing on the network until this first save**, so you can try
    it on a live network without disturbing anyone. Until then, an alert reminds you that it isn't publishing.
 
-5. Connect your cameras. The GUI doesn't include vision_processor, which does the camera processing, so first
+5. Connect your cameras. The GUI doesn't include vision_processor, which does the camera processing: on Ubuntu,
+   install the `ssl-vision-processor` package from the same release (see
+   [`packaging/README.md`](https://github.com/RoboCup-SSL/ssl-vision-processor/blob/master/packaging/README.md)), or
    build it from source: see the [main README](https://github.com/RoboCup-SSL/ssl-vision-processor#readme). Then:
 
    - **A webcam or other camera on this machine:** stop the GUI and start it again with `-runCameras`, which runs
      vision_processor for you. Then choose the camera's driver on the Camera page. See
      [Running a webcam with the GUI](#running-a-webcam-with-the-gui).
-   - **Cameras on other machines:** start vision_processor there. The Layout page shows each one it hears, once
-     they're on the same network and vision address. See [Cameras](#cameras).
+   - **Cameras on other machines, or as services:** install the `ssl-vision-processor` package there and set the
+     cameras up with `ssl-vision-processor-cameras` (`man ssl-vision-processor-cameras`), or start vision_processor
+     by hand. The Layout page shows each one it hears, once they're on the same network and vision address. See
+     [Cameras](#cameras).
 
    The Setup Checklist at the top of the page covers the rest: the image, calibration, colors and teams.
 
@@ -121,7 +125,8 @@ folder too, since it holds your locked calibrations. Delete `/var/lib/rcssl/visi
 want it gone.
 
 The package doesn't include vision_processor; see [Cameras](#cameras). The service never runs cameras itself: on a
-machine set up with packages, each vision_processor will run as its own service.
+machine set up with packages, each vision_processor runs as its own service, from the `ssl-vision-processor`
+package.
 
 ## Where things are
 

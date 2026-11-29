@@ -1,0 +1,10 @@
+# Environment for every vision_processor system service (ssl-vision-processor@N).
+# Restart the cameras after editing:
+#   sudo systemctl restart 'ssl-vision-processor@*'
+#
+# vision_processor takes the first OpenCL GPU it finds, on any platform, and
+# otherwise any device, such as PoCL on the CPU. ssl-vision-processor-cameras
+# opencl shows what's installed and what's missing.
+#
+# AMD GPUs through Mesa's Rusticl, which is off unless enabled per driver:
+#RUSTICL_ENABLE=radeonsi
