@@ -50,12 +50,16 @@ export const app = {
   hostUpdated: (from: string, to: string): string =>
     `The GUI was updated (${from} → ${to}). Reload this page to use the new version; until then it may misbehave.`,
   reload: "Reload",
+  // The top bar's connection badge.
+  connectionTitle: (host: string): string =>
+    `This page's live connection to the GUI host at ${host}. OPEN means settings and status are arriving; anything else means the page is reconnecting and may be out of date.`,
   notSent:
     "Not sent: the host can't be reached. Your edit is kept here and sent when the host is back.",
 
   sidebar: {
+    // The "Vision processors" heading's tooltip.
     instancesHelp:
-      "One row per camera role, not per machine -- a host running all 4 cameras of a quad setup appears here 4 times. From vision.yml's cameras list.",
+      "One row per camera role, not per machine: a host running all 4 cameras of a quad setup appears here 4 times. From vision.yml's cameras list.",
     // The status dot of a vision_processor the host runs itself.
     process: {
       running: "vision_processor running",

@@ -126,7 +126,8 @@
     </StatusAlert>
   {/if}
 
-  {#if changes.length === 0}
+  <!-- A first run saves the new file itself, changes or not. -->
+  {#if changes.length === 0 && !firstRun}
     <P class="text-sm">{text.noChanges}</P>
   {:else}
     <ChangeList {changes} />

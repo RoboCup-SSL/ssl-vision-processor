@@ -4,6 +4,7 @@
   import { Button, P, Spinner } from "flowbite-svelte";
   import { virtualField, loadFieldPresets } from "../../geometry.svelte";
   import { skipToFinish, nextStep, applyPresetToDraft } from "../wizard.svelte";
+  import { config } from "../../config.svelte";
 
   onMount(() => {
     if (virtualField.presets.length === 0) void loadFieldPresets();
@@ -19,6 +20,9 @@
 </script>
 
 <div class="flex flex-col gap-4">
+  {#if config.state?.firstRun}
+    <P class="text-sm text-gray-700 dark:text-gray-300">{text.welcome}</P>
+  {/if}
   <P class="text-sm text-gray-600 dark:text-gray-400">
     {text.start}
   </P>

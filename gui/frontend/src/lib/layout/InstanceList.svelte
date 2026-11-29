@@ -3,7 +3,6 @@
   import {
     Heading,
     Indicator,
-    P,
     SidebarGroup,
     SidebarItem,
   } from "flowbite-svelte";
@@ -32,13 +31,11 @@
 
 <Heading
   tag="h2"
-  class="px-2 text-xs font-semibold tracking-wider text-gray-500 dark:text-gray-400 uppercase"
+  class="mb-2 cursor-help px-2 text-xs font-semibold tracking-wider text-gray-500 dark:text-gray-400 uppercase"
+  title={app.sidebar.instancesHelp}
 >
   Vision processors
 </Heading>
-<P size="xs" italic class="mt-1 mb-2 px-2 text-gray-500 dark:text-gray-400">
-  {app.sidebar.instancesHelp}
-</P>
 
 <SidebarGroup class="space-y-0.5">
   {#each instances() as instance (instance.id)}

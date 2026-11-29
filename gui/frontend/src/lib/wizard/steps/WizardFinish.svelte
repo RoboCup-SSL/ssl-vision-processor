@@ -37,6 +37,11 @@
   </List>
 
   <P class="text-sm text-gray-600 dark:text-gray-400">
-    <RichText text={text.applyNote(config.state?.path ?? "vision.yml")} />
+    <RichText
+      text={text.applyNote(
+        config.state?.path ?? "vision.yml",
+        config.state?.firstRun ?? false,
+      )}
+    />
   </P>
 </div>

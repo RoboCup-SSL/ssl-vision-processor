@@ -123,11 +123,15 @@ read -p " »  Install systemd service(s)? [yn]» " enable_systemd
 if [ "$enable_systemd" = "y" ]; then
     install_service vision_processor build/vision_processor
 
+    # The GUI (gui/README.md) publishes geometry itself; two publishers
+    # conflict.
+    echo " »  geom_publisher publishes geometry from geometry.yml. The GUI"
+    echo "    (gui/README.md) replaces it: say no if you use the GUI."
     read -p " »  Enable geom_publisher service? [yN]» " enable_geom
     if [ "$enable_geom" = "y" ]; then
         install_service geom_publisher "python/geom_publisher.py geometry.yml"
     else
-        echo " »  Skipping geom_publisher service installationa"
+        echo " »  Skipping geom_publisher service installation"
     fi
 else
     echo " »  Skipping systemd service installation"

@@ -379,14 +379,14 @@
   }
 
   .floor-line {
-    stroke: #b00020;
+    stroke: var(--danger-stroke);
     stroke-width: 0.4;
     stroke-dasharray: 2 1.5;
     pointer-events: none;
   }
 
   .floor-label {
-    fill: #b00020;
+    fill: var(--danger-stroke);
     font-size: 3.2px;
     text-anchor: middle;
     pointer-events: none;

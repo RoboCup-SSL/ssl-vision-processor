@@ -222,6 +222,7 @@
           rounded
           color={CONNECTION_COLOR[connection.state]}
           class="shrink-0 whitespace-nowrap"
+          title={text.connectionTitle(location.host)}
         >
           User Interface - {connection.state.toUpperCase()} ({location.host})
         </Badge>

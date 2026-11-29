@@ -38,7 +38,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-var address = flag.String("address", ":8080", "The address on which the SSL Vision Processor GUI and API are served, default: :8080")
+var address = flag.String("address", ":8080", "The address on which the SSL Vision Processor GUI and API are served")
 
 // The vision and game controller addresses (vision.yml's defaults.network)
 // and the interfaces the host uses (host.interfaces) can change at runtime, so
@@ -48,13 +48,13 @@ var address = flag.String("address", ":8080", "The address on which the SSL Visi
 // per-camera vision_processor settings, and locked calibrations. It lives in
 // one flat folder; see config.ValidName.
 var configDir = flag.String("configDir", "", "Folder holding every config file, created if missing. Default: $XDG_CONFIG_HOME or ~/.config, then rcssl/vision-processor-gui")
-var configFile = flag.String("configFile", "vision.yml", "Config file (field, cameras, calibrations): a file name in -configDir, created if missing. Default: vision.yml")
+var configFile = flag.String("configFile", "vision.yml", "Config file (field, cameras, calibrations): a file name in -configDir, created if missing")
 
 var allowOrigin = flag.String("allowOrigin", "", "Comma-separated origins (scheme://host:port) whose browser pages may use the API on a competition field, besides the host's own; * for any. In a lab, pages from this network are allowed anyway. Default: none")
 var allowHost = flag.String("allowHost", "", "Comma-separated extra names this host is reached by, e.g. a DNS alias; * to turn the check off. Its IPs, hostname, .local name and reverse-DNS names are always accepted. Default: none")
 var openapiOut = flag.String("openapi", "", "Write the API's OpenAPI spec to this path and exit (make builds openapi.json with it)")
 var imgDir = flag.String("imgDir", "", "Directory the vision processor writes debug snapshot images to. Default: $XDG_STATE_HOME or ~/.local/state, then rcssl/vision-processor-gui/img")
-var logLevelFlag = flag.String("logLevel", "Info", "Log Level: Debug, Info, Warn, Error. Default: Info")
+var logLevelFlag = flag.String("logLevel", "Info", "Log level: Debug, Info, Warn, Error")
 var verbose = flag.Bool("verbose", false, "Same as -logLevel Debug, as in the other league tools")
 
 // A host either runs every camera's vision_processor or none: then they run

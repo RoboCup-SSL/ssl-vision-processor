@@ -27,10 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-29. **Open** 18 · **Partial** 3 · **Done** 48 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 14 · **Partial** 2 · **Done** 53 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of the MVP gate: T7-1's component tests (`@testing-library/svelte`, Will to decide) and T2-10 (lab machine).
+All blockers are fixed. T1-8, T2-5, T4-7, T5-7 and T8-5 are awaiting commit. Left of the MVP gate: T7-1's component tests (`@testing-library/svelte`, Will to decide) and T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -43,7 +43,7 @@ All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of 
 | T1-5 | minor | Claude | stale toolchain and dependencies | done |
 | T1-6 | minor | Claude | CI skips the `v2.0-alpha` branch | done |
 | T1-7 | minor | Claude | no Go linter beyond vet | done |
-| T1-8 | minor | Claude | `setup.sh` still offers `geom_publisher` | open |
+| T1-8 | minor | Claude | `setup.sh` still offers `geom_publisher` | done |
 | T1-9 | nit | Claude | legacy `.gitlab-ci.yml` | done |
 | T1-10 | nit | Claude | unpinned nix actions | done |
 | T1-11 | nit | Will | `DEB_MAINTAINER` personal address | open |
@@ -51,7 +51,7 @@ All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of 
 | T2-2 | minor | Will | publish tick is the host's only clock | done |
 | T2-3 | minor | Will | `Store.apply` not atomic | done |
 | T2-4 | minor | Will | `main.go` too big | open |
-| T2-5 | minor | Will | CLI help | open |
+| T2-5 | minor | Will | CLI help | done |
 | T2-6 | minor | Will | log keys and messages | open |
 | T2-7 | nit | Will | staticcheck hits | done |
 | T2-8 | major | Will | one vision_processor's video restarts are reported as two senders | done |
@@ -68,7 +68,7 @@ All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of 
 | T4-4 | minor | Will | no stale-frontend detection | done |
 | T4-5 | minor | Will | large components | open |
 | T4-6 | minor | Will | bus still on `svelte/store` | done |
-| T4-7 | nit | Will | hex colours | partial |
+| T4-7 | nit | Will | hex colours | done |
 | T4-8 | nit | Claude | Flowbite `@source` CSS bloat | dropped |
 | T5-1 | blocker | Will | placeholder Debug page | done |
 | T5-2 | major | Will | crash-looping VP raises no alert | done |
@@ -76,7 +76,7 @@ All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of 
 | T5-4 | major | Will | 4 warnings on a fresh install | done |
 | T5-5 | major | Will | accessibility (labels, contrast) | v2.1 |
 | T5-6 | major | Will | two navigation systems | done |
-| T5-7 | minor | Will | first-run wording | open |
+| T5-7 | minor | Will | first-run wording | done |
 | T5-8 | minor | Will | broken image in corner picker | done |
 | T5-9 | minor | Will | Camera page edits undeliverable settings | open |
 | T5-10 | — | — | phone widths | dropped |
@@ -100,7 +100,7 @@ All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of 
 | T8-2 | minor | Will + Claude | page names | open |
 | T8-3 | minor | Will | identifier naming across layers | open |
 | T8-4 | minor | Will | text centralization | open |
-| T8-5 | nit | Will | `--` as em dash | open |
+| T8-5 | nit | Will | `--` as em dash | done |
 | L-1 | major | Will | port 8085 collides with remote-control | done |
 | L-2 | minor | Will | league-style address flags | open |
 | L-3 | — | — | arm64 assets | merged (T1-4) |
@@ -210,6 +210,8 @@ Fix: `go get -tool honnef.co/go/tools/cmd/staticcheck`, run it in `make check` /
 The C++ setup script still offers a `geom_publisher` user service and never mentions the GUI. A user who answers `y` and later runs the GUI has two geometry publishers. The host raises a `sender_conflict` error for that (`internal/alerts/alerts.go:107`), so it's caught, but it's an avoidable first-day trap. Also a typo: "installationa".
 Fix: drop the prompt, or print "the GUI (gui/README.md) replaces this; say no unless you aren't using it", with default `N` (already the default).
 
+*Done 2026-11-29 (Claude, at Will's request):* the prompt stays (the script still exists) and now says the GUI replaces it, so say no if you use the GUI; default N. Typo fixed.
+
 **T1-9 | nit | Claude | `.gitlab-ci.yml`**
 A legacy C++-only build on `ubuntu:latest`, duplicating `build-apt` in GitHub CI and pinned to nothing. Remove it, or note who still uses it.
 
@@ -259,6 +261,8 @@ Fix: split by concern (`flags.go`, `bootstrap.go`, `network.go`, `publish.go`) a
 **T2-5 | minor | Will | CLI help (`main.go:42-66`)**
 `-h` prints every default twice ("default: :8085 (default ":8085")", "Default: Info (default "Info")"), starts with "Usage of bin/release/…/ssl-vision-processor-gui:" and has no one-line description, no URL hint and no pointer to `-readme` or the man page. `-openapi` is a build-time flag listed among the user options.
 Fix: a custom `flag.Usage` (one-line description, "open http://localhost:PORT", "see -readme"), drop the hand-written "Default:" where `flag` prints it, and list `-openapi` under a "development" heading.
+
+*Done 2026-11-29 (Claude, at Will's request):* `usage.go`: a one-line description, "open http://localhost:PORT" (from `-address`), pointers to `-readme` and the man page, user options, then `-openapi` under Development. The hand-written defaults that `flag` repeats are gone; the computed ones (XDG paths, "none") stay. `TestUsage` checks each flag is listed once, under the right heading.
 
 **T2-6 | minor | Will | log keys and messages across `cmd/`, `internal/`**
 The camera is logged as `cam` (14), `camera` (6), `id` (6) and `camera_id` (1). Key case mixes `logFile`/`runDir`/`retryIn` with `camera_id`. Messages mix styles: "Init VP GUI" (jargon, title case) next to "mode", "starting", "loaded config" (bare nouns). Users read these in the log panel and journal, and bug reports grep them.
@@ -386,6 +390,8 @@ Fix: a runes-native `topicState(name)` built on `createSubscriber` (svelte/react
 Fix: one CSS custom property each in `app.css`.
 *Progress 2026-11-18 (Claude):* the `App.svelte` hex box went with T4-1. The canvas hex colours remain.
 
+*Done 2026-11-29 (Claude, at Will's request):* `--field-green` and `--danger-stroke` in `app.css`, used by `FieldSketch`, both wizard previews and `WeightTriangle`. `live/draw.ts` keeps its own palette object, already in one place.
+
 **T4-8 | nit | Claude | `frontend/src/app.css:129`**
 `@source "../node_modules/flowbite-svelte/dist"` generates CSS for every class any Flowbite component uses: 294 kB raw, 40 kB gzipped. Fine on a LAN; noted only so it isn't mistaken for a leak.
 
@@ -455,6 +461,8 @@ Fix: pick one. Keep the sidebar (it scales to several cameras) and drop the tab 
 - ASCII `--` is used as a dash throughout the UI text.
 
 Fix: first-run-aware text in the wizard and save dialog, a welcome line, the sidebar note moved into a tooltip, "Checklist 3/11", typographic dashes.
+
+*Done 2026-11-29 (Claude, drafts for Will to review):* the Finish note says Apply opens Save on a first run (and "doesn't save" otherwise); the save dialog no longer says "No unsaved changes." on a first run; a welcome line on the first run's Start step; the sidebar note is the "Vision processors" heading's tooltip; the connection badge and the checklist count have tooltips ("3 of 11 done"). The pill already reads "Setup Checklist 3/11" on wide screens. Dashes: T8-5. Checked in Chrome on a first-run host.
 
 **T5-8 | minor | Will | Geometry page, `CornerPicker.svelte`**
 With no snapshot yet, the corner picker renders a broken-image icon with its alt text ("cam 0 calibration input") and a bare `line_corners:` code block, and the page requests `/api/snapshot/0/geomcalib_input` and logs a 404 in the console on every visit. "Lock current calibration" is styled like an enabled primary button when there's nothing to lock.
@@ -631,6 +639,8 @@ Fix: lower the threshold for `.svelte` markup text to 1 word (with `text-ok` for
 **T8-5 | nit | Will | punctuation**
 ASCII `--` is used as an em dash in UI text, alerts, the README and the debconf templates. Use `—` (or a comma) in user-facing text; it costs nothing and reads as finished.
 
+*Done 2026-11-29 (Claude, at Will's request):* the 8 UI strings with `--` now use `—` or a colon. README, man page, debconf templates and alerts had none left. Code comments, and the API descriptions generated from them (`comments_gen.go`), are not user-facing and keep `--`.
+
 ## League alignment (track 9)
 
 Read-only fresh clones, 2026-11-11: ssl-go-tools master `ce5fa35` (latest tag v1.12.0 = `3254f60`), ssl-game-controller master `e267c58`, plus ssl-status-board and ssl-remote-control for conventions. Main thread spot-checked: PR #29 state, `multicast_server.go:53-59` and `:13`, GC compose ports, `main.go:326`.
@@ -733,7 +743,7 @@ Not findings against this review. Recorded so they aren't lost.
 - **The announce is sent from inside the frame loop and built once at startup** (`gui/CLAUDE.md` "Not yet built"). A vision_processor whose camera blocks never announces, so it is invisible to discovery exactly when it's broken. Related to T5-2, which covers the supervised case host-side.
 - **SIGTERM is checked only between frames**, so a blocked `readImage()` needs the supervisor's SIGKILL fallback. That works today; a cleaner C++ shutdown would shorten restarts.
 - **No way to ask a running instance to recalibrate.** Field changes restart supervised cameras to force it, and external cameras need a manual restart.
-- **The proto submodule is pinned to ssl-protocol-defs `dev/vision-processor` (`fdd7988`), two commits ahead of `main` and unmerged.** Release builds embed protocol definitions that aren't on the league's main branch. Merge or tag them before the first release.
+- **The proto submodule is pinned to ssl-protocol-defs `dev/vision-processor` (`fdd7988`), two commits ahead of `main` and unmerged.** Release builds embed protocol definitions that aren't on the league's main branch. Merge or tag them before the first release. *2026-11-29:* waiting on review in ssl-protocol-defs PR #16.
 
 ## Parked: future security plan
 
