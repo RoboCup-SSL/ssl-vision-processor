@@ -15,7 +15,6 @@
     loadVideoDevices,
     type Driver,
     type VideoDevice,
-    type WhiteBalance,
   } from "../cameraSettings.svelte";
   import { CAMERA_RANGES, toDisplay, toFile } from "../cameraRanges";
   import VideoPlayer from "../video/VideoPlayer.svelte";
@@ -24,6 +23,16 @@
   import { processFor, restartProcess } from "../processes.svelte";
   import { camera as text } from "../text/camera";
   import { NO_HOST, PLACEHOLDER_RANGE } from "../text/common";
+  import {
+    effectivePath as pathFor,
+    pathNotes as notesFor,
+    pathWarnings as warningsFor,
+    processMessage,
+    sizeProblem,
+    whiteBalanceFor,
+    whiteBalanceMode,
+    type WBMode,
+  } from "./cameraPanel";
 
   interface Props {
     instance: VisionInstance | undefined;
@@ -56,23 +65,7 @@
     no_camera: "yellow",
   } as const;
 
-  // One line under the badge: the most pressing of these.
-  let procMessage = $derived.by((): { text: string; error: boolean } => {
-    if (!proc) return { text: "", error: false };
-    if (restartError) return { text: restartError, error: true };
-    if (proc.state === "no_camera")
-      return { text: text.process.noCamera, error: false };
-    if (proc.conflict)
-      return { text: text.process.conflict(proc.conflict), error: true };
-    if (proc.pendingKeys.length > 0)
-      return { text: text.process.pending(proc.pendingKeys), error: false };
-    if (proc.crashes > 0)
-      return { text: text.process.crashes(proc.crashes), error: true };
-    if (proc.lastExit)
-      return { text: text.process.lastExit(proc.lastExit), error: false };
-
-    return { text: "", error: false };
-  });
+  let procMessage = $derived(processMessage(proc, restartError));
 
   async function restartNow(): Promise<void> {
     restartError = null;
@@ -103,7 +96,7 @@
 
   let device = $derived(settings.device ?? settings.path);
 
-  let effectivePath = $derived(device ?? `/dev/video${String(settings.id)}`);
+  let effectivePath = $derived(pathFor(device, settings.id));
 
   // Writes the current name, retiring the camera's own former one.
   function setDevice(value: string | undefined): void {
@@ -113,21 +106,9 @@
 
   const KIND_LABEL: Record<VideoDevice["kind"], string> = text.path.kind;
 
-  let pathNotes = $derived.by((): string[] => {
-    const notes = [...text.path.notes];
-    const found = devices.find((d) => d.path === effectivePath);
+  let pathNotes = $derived(notesFor(effectivePath, devices));
 
-    if (found?.kind === "by-id") notes.push(text.path.byId);
-    if (found?.kind === "by-path") notes.push(text.path.byPath);
-    if (!found && devices.length > 0 && effectivePath.startsWith("/dev/"))
-      notes.push(text.path.notOnHost);
-
-    return notes;
-  });
-
-  let pathWarnings = $derived(
-    /^\/dev\/video\d+$/.test(effectivePath) ? [text.path.unstable] : [],
-  );
+  let pathWarnings = $derived(warningsFor(effectivePath));
 
   // Resolution
 
@@ -155,24 +136,9 @@
   });
 
   function setSize(width: number, height: number): void {
-    if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width < 0 ||
-      height < 0
-    ) {
-      sizeError = text.resolution.notWhole;
+    sizeError = sizeProblem(width, height);
+    if (sizeError) return;
 
-      return;
-    }
-
-    if ((width === 0) !== (height === 0)) {
-      sizeError = text.resolution.setBoth;
-
-      return;
-    }
-
-    sizeError = null;
     set("width", width);
     set("height", height);
   }
@@ -208,14 +174,9 @@
 
   // White balance
 
-  type WBMode = "OUTDOOR" | "INDOOR" | "auto" | "manual";
-
-  let wbMode = $derived.by((): WBMode => {
-    const wb = settings.white_balance;
-    if (typeof wb === "object") return "manual";
-
-    return driver.wbProfiles ? wb : "auto";
-  });
+  let wbMode = $derived(
+    whiteBalanceMode(settings.white_balance, driver.wbProfiles),
+  );
 
   let manualWB = $derived(
     typeof settings.white_balance === "object"
@@ -227,10 +188,7 @@
   );
 
   function setWBMode(mode: WBMode): void {
-    const value: WhiteBalance =
-      mode === "manual" ? { ...manualWB } : mode === "auto" ? "OUTDOOR" : mode;
-
-    set("white_balance", value);
+    set("white_balance", whiteBalanceFor(mode, manualWB));
   }
 
   let wbNotes = $derived.by((): string[] => {

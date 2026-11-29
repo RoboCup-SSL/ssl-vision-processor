@@ -143,6 +143,33 @@ test("unlocking a calibration goes through the API", async ({ page }) => {
   expect(state.document.cameras[0]?.calibration).toBeUndefined();
 });
 
+test("a dragged corner stays where it's dropped", async ({ page }) => {
+  // Guards a fixed bug: the starting corners were fractional on images whose
+  // size isn't a multiple of 20 (the fixture's is 1424 wide), the host
+  // refused the whole edit, and the corner jumped back on release.
+  await page.goto("/#0/geometry");
+  const handle = page.locator("circle.handle").nth(1);
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("no corner handle");
+
+  const put = page.waitForResponse(
+    (r) => r.url().endsWith("/api/config") && r.request().method() === "PUT",
+  );
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, box.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await put).status()).toBe(200);
+
+  const state = (await (await page.request.get("/api/config")).json()) as {
+    document: { cameras: { seed?: { lineCorners: number[][] } }[] };
+  };
+  const seed = state.document.cameras[0]?.seed;
+  expect(seed?.lineCorners).toHaveLength(4);
+  await expect(handle).toHaveAttribute("cx", String(seed?.lineCorners[1]?.[0]));
+});
+
 test("leaving a page right after an edit", async ({ page }) => {
   // Guards a fixed bug: unmounting a focused flowbite-svelte Input called its
   // onblur through torn-down state ("L(...) is not a function"). Gone with

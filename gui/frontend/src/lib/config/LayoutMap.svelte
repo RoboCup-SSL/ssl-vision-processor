@@ -2,11 +2,12 @@
   import FieldSketch from "../FieldSketch.svelte";
   import { SKETCH_MARGIN } from "../fieldSplit";
   import { virtualField } from "../geometry.svelte";
-  import type { ConfigDocument, CameraDoc } from "../config.svelte";
+  import type { ConfigDocument } from "../config.svelte";
   import VideoPlayer from "../video/VideoPlayer.svelte";
   import { layoutView, flips } from "../layoutView.svelte";
   import { video as videoText } from "../text/video";
   import type { StreamStatus } from "../video/videoStream";
+  import { detailsCorner, placement, videoOrientation } from "./layoutTiles";
   import {
     slots,
     cameraDevice,
@@ -29,9 +30,6 @@
   let width = $derived(doc.field.fieldWidth);
   let halfLength = $derived(length / 2 + SKETCH_MARGIN);
   let halfWidth = $derived(width / 2 + SKETCH_MARGIN);
-
-  // Inset per side, in percent, so neighbouring tiles' borders don't touch.
-  const GAP = 0.4;
 
   let flip = $derived(flips());
 
@@ -70,51 +68,11 @@
       : undefined;
   }
 
-  // Field mm to percent of the sketch: +x right and +y up, unless the view
-  // is turned around or mirrored.
-  function placement(slot: SlotInfo): string {
-    const { minX, maxX, minY, maxY } = slot.slice;
-    const fromLeft = flip.x ? halfLength - maxX : minX + halfLength;
-    const fromTop = flip.y ? minY + halfWidth : halfWidth - maxY;
-    const left = (fromLeft / (2 * halfLength)) * 100 + GAP;
-    const top = (fromTop / (2 * halfWidth)) * 100 + GAP;
-    const w = ((maxX - minX) / (2 * halfLength)) * 100 - 2 * GAP;
-    const h = ((maxY - minY) / (2 * halfWidth)) * 100 - 2 * GAP;
+  // The tile's box, as a style; see placement.
+  function tileStyle(slot: SlotInfo): string {
+    const box = placement(slot.slice, { halfLength, halfWidth }, flip);
 
-    return `left:${String(left)}%;top:${String(top)}%;width:${String(w)}%;height:${String(h)}%`;
-  }
-
-  // The tile corner the details go in: the outer one on screen, preferring
-  // the top and the left. A tile spanning the whole width or height counts as
-  // left or top, so one camera is top-left, two are top-left and top-right,
-  // and four take all four corners.
-  function corner(slot: SlotInfo): { top: boolean; left: boolean } {
-    const { minX, maxX, minY, maxY } = slot.slice;
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    const fullWidth = maxX - minX >= length;
-    const fullHeight = maxY - minY >= width;
-
-    return {
-      left: fullWidth || (flip.x ? centerX > 0 : centerX < 0),
-      top: fullHeight || (flip.y ? centerY < 0 : centerY > 0),
-    };
-  }
-
-  // The camera's own orientation (how it's mounted), then the view's. A
-  // mirror before a rotation equals the opposite rotation after it, so the
-  // result is still one rotation and an optional mirror.
-  function videoOrientation(camera: CameraDoc): {
-    rotate: number;
-    mirror: boolean;
-  } {
-    const turn =
-      (camera.display?.rotate ?? 0) + (layoutView.rotate180 ? 180 : 0);
-    const mirror = camera.display?.mirror ?? false;
-
-    return layoutView.mirror
-      ? { rotate: -turn, mirror: !mirror }
-      : { rotate: turn, mirror };
+    return `left:${String(box.left)}%;top:${String(box.top)}%;width:${String(box.width)}%;height:${String(box.height)}%`;
   }
 </script>
 
@@ -134,7 +92,7 @@
   {#each slots(doc) as slot (slot.cameraId)}
     {@const camera = slot.camera}
     {@const video = camera !== undefined && layoutView.feeds !== "off"}
-    {@const at = corner(slot)}
+    {@const at = detailsCorner(slot.slice, { length, width }, flip)}
     <button
       type="button"
       class="tile absolute overflow-hidden rounded border-2 text-left text-xs"
@@ -143,14 +101,14 @@
       class:empty={slot.severity === "empty"}
       class:error={slot.severity === "error"}
       class:video
-      style={placement(slot)}
+      style={tileStyle(slot)}
       aria-pressed={slot.cameraId === selected}
       onclick={() => {
         onselect(slot.cameraId);
       }}
     >
       {#if video && camera}
-        {@const orientation = videoOrientation(camera)}
+        {@const orientation = videoOrientation(camera.display, layoutView)}
         <VideoPlayer
           cameraId={slot.cameraId}
           compact

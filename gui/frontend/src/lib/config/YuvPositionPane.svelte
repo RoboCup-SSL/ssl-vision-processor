@@ -17,8 +17,6 @@
   import {
     rgbToYuv,
     yuvToRgb,
-    yuvInGamut,
-    yuvGamutOverflow,
     rgbToCss,
     MIN_REACHABLE_Y,
     MAX_REACHABLE_Y,
@@ -31,6 +29,14 @@
     type RGB,
   } from "../color.svelte";
   import { preferences } from "../preferences.svelte";
+  import {
+    fitYToGamut,
+    paintPlane,
+    PLANE_SIZE,
+    uvAt,
+    vToScreenFraction,
+    wheelY,
+  } from "./yuvPlane";
   import { Button, ButtonGroup, Modal, Heading, P } from "flowbite-svelte";
 
   interface Props {
@@ -59,26 +65,6 @@
   let allMarkerPositions = $derived(
     COLOR_CLASSES.map((cls) => ({ cls, yuv: rgbToYuv(colors[cls]) })),
   );
-
-  // U and V both range 0-255 in this codebase's own YUV (see
-  // color.svelte.ts's rgbToYuv) -- the field is drawn one canvas pixel per
-  // U/V value, so PLANE_SIZE doubles as both the value range and the
-  // canvas's pixel dimensions.
-  const PLANE_SIZE = 255;
-
-  // Screen space (CSS "top", canvas rows) increases downward; canonical YUV
-  // diagrams -- Wikipedia's UV plane included -- draw V increasing upward.
-  // Every place that converts between "V, the data value" and "on-screen
-  // vertical position" goes through one of these two, so the flip is applied
-  // exactly once and can't drift out of sync between the canvas draw, the
-  // marker position, and the pointer-drag math.
-  function vToScreenFraction(v: number): number {
-    return 1 - v / PLANE_SIZE;
-  }
-
-  function screenFractionToV(fraction: number): number {
-    return (1 - fraction) * PLANE_SIZE;
-  }
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let containerEl: HTMLDivElement | undefined = $state();
@@ -204,127 +190,29 @@
   // has any real colors," not "the canvas failed to render."
   let gamutFraction = $state(1);
 
-  // Out-of-gamut pixels are shaded as a muted checkerboard rather than drawn
-  // with their (clamped, misleading) color -- same convention as a
-  // transparency checker, and the same idea as a CIE chromaticity diagram
-  // graying out everything outside the reachable triangle. The boundary
-  // between the two is additionally outlined in a solid color (see the
-  // second pass below): near the brightness extremes the reachable area
-  // shrinks to a small, sharply-angled shape rather than a square, and
-  // without a deliberate-looking edge that reads as a rendering bug, not "a
-  // real, if unfamiliar, region of a color space."
+  // See paintPlane for what's drawn.
   function drawField(y: number): void {
     if (!canvasEl) return;
 
     const ctx = canvasEl.getContext("2d");
     if (!ctx) return;
 
-    const size = PLANE_SIZE + 1;
-    const inGamut = new Uint8Array(size * size);
-    let inGamutCount = 0;
+    const { pixels, inGamut } = paintPlane(y, dark);
+    gamutFraction = inGamut;
 
-    for (let v = 0; v < size; v++) {
-      for (let u = 0; u < size; u++) {
-        if (yuvInGamut({ y, u, v })) {
-          inGamut[v * size + u] = 1;
-          inGamutCount++;
-        }
-      }
-    }
-
-    gamutFraction = inGamutCount / (size * size);
-
-    const image = ctx.createImageData(size, size);
-    const hatch: [number, number] = dark ? [48, 58] : [212, 226];
-    const isInGamut = (u: number, v: number): boolean =>
-      u >= 0 && u < size && v >= 0 && v < size && inGamut[v * size + u] === 1;
-
-    for (let v = 0; v < size; v++) {
-      // Data stays keyed by v (isInGamut, yuvInGamut, yuvToRgb all reason in
-      // data space); only the pixel this row's data ends up written to is
-      // flipped, via vToScreenFraction, so V increases upward on screen.
-      const row = Math.round(vToScreenFraction(v) * PLANE_SIZE);
-
-      for (let u = 0; u < size; u++) {
-        const i = (row * size + u) * 4;
-
-        if (isInGamut(u, v)) {
-          // An edge pixel -- in gamut, but with an out-of-gamut neighbor --
-          // is drawn as a solid outline instead of its real color, tracing
-          // the boundary so it reads as a deliberate shape.
-          const isEdge =
-            !isInGamut(u - 1, v) ||
-            !isInGamut(u + 1, v) ||
-            !isInGamut(u, v - 1) ||
-            !isInGamut(u, v + 1);
-
-          if (isEdge) {
-            image.data[i] = 34;
-            image.data[i + 1] = 34;
-            image.data[i + 2] = 34;
-          } else {
-            const rgb = yuvToRgb({ y, u, v });
-            image.data[i] = rgb.r;
-            image.data[i + 1] = rgb.g;
-            image.data[i + 2] = rgb.b;
-          }
-        } else {
-          const shade = (u + v) % 16 < 8 ? hatch[0] : hatch[1];
-          image.data[i] = shade;
-          image.data[i + 1] = shade;
-          image.data[i + 2] = shade;
-        }
-
-        image.data[i + 3] = 255;
-      }
-    }
-
+    const image = ctx.createImageData(PLANE_SIZE + 1, PLANE_SIZE + 1);
+    image.data.set(pixels);
     ctx.putImageData(image, 0, 0);
   }
 
-  // Uses the container's rendered (CSS) box, not the canvas's own pixel
-  // buffer -- the canvas is drawn at PLANE_SIZE+1 px internally but may be
-  // displayed at any CSS size, and this keeps drag math correct regardless
-  // of that scale.
   function uvFromEvent(event: PointerEvent): { u: number; v: number } {
     if (!containerEl) return { u: actualYuv.u, v: actualYuv.v };
 
-    const rect = containerEl.getBoundingClientRect();
-    const u = ((event.clientX - rect.left) / rect.width) * PLANE_SIZE;
-    const v = screenFractionToV((event.clientY - rect.top) / rect.height);
-
-    return {
-      u: Math.round(Math.min(PLANE_SIZE, Math.max(0, u))),
-      v: Math.round(Math.min(PLANE_SIZE, Math.max(0, v))),
-    };
-  }
-
-  // The Y closest to `anchor` at which (u, v) is a real color. Dragging into
-  // the hatched region at the current slice would otherwise commit a clamped
-  // RGB whose actual U/V differs from the cursor's -- the marker (drawn at
-  // the stored color's real U/V) visibly detaches from the cursor. Moving to
-  // a brightness where the cursor's U/V is reachable keeps them together.
-  // For each channel the reachable Ys form an interval, so the nearest one
-  // is an interval endpoint; a plain scan over the ~220 valid Ys is cheap
-  // and also covers the U/V corners that no Y reaches, where it settles for
-  // the least-clipped Y instead.
-  function fitYToGamut(u: number, v: number, anchor: number): number {
-    let bestY = anchor;
-    let bestErr = yuvGamutOverflow({ y: anchor, u, v });
-    if (bestErr === 0) return anchor;
-
-    for (let y = MIN_REACHABLE_Y; y <= MAX_REACHABLE_Y; y++) {
-      const err = yuvGamutOverflow({ y, u, v });
-      if (
-        err < bestErr ||
-        (err === bestErr && Math.abs(y - anchor) < Math.abs(bestY - anchor))
-      ) {
-        bestErr = err;
-        bestY = y;
-      }
-    }
-
-    return bestY;
+    return uvAt(
+      event.clientX,
+      event.clientY,
+      containerEl.getBoundingClientRect(),
+    );
   }
 
   function applyPlaneDrag(event: PointerEvent): void {
@@ -563,11 +451,7 @@
   function onWheel(event: WheelEvent): void {
     event.preventDefault();
 
-    const step = event.deltaY > 0 ? -1 : 1;
-    sliceY = Math.min(
-      MAX_REACHABLE_Y,
-      Math.max(MIN_REACHABLE_Y, sliceY + step),
-    );
+    sliceY = wheelY(sliceY, event.deltaY);
   }
 </script>
 

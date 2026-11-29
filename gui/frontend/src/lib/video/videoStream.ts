@@ -243,9 +243,11 @@ export class VideoStream {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "QuotaExceededError") {
-        // Full: drop what's been watched and try this one again after.
+        // Full: drop what's been watched, then try this one again. The
+        // remove goes first: behind the append it would never run. With
+        // nothing to drop yet, the next segment's arrival tries again.
         this.queue.unshift(op);
-        this.trim(0);
+        if (this.trim(0, true)) this.pump();
       } else {
         this.events.error(text.playbackFailed(String(err)));
         this.resetMedia();
@@ -279,15 +281,25 @@ export class VideoStream {
     this.trim(KEEP_BEHIND);
   }
 
-  private trim(keep: number): void {
+  // Queues removing what's buffered up to keep seconds before the playhead;
+  // first puts it ahead of everything else queued. Whether there was enough
+  // to remove.
+  private trim(keep: number, first = false): boolean {
     const ranges = this.video.buffered;
-    if (ranges.length === 0) return;
+    if (ranges.length === 0) return false;
 
     const start = ranges.start(0);
     const until = this.video.currentTime - keep;
+    if (until - start <= 1) return false;
 
-    if (until - start > 1 && !this.queue.some((op) => op.kind === "remove")) {
-      this.queue.push({ kind: "remove", start, end: until });
+    const remove: Op = { kind: "remove", start, end: until };
+
+    if (first) {
+      this.queue = [remove, ...this.queue.filter((op) => op.kind !== "remove")];
+    } else if (!this.queue.some((op) => op.kind === "remove")) {
+      this.queue.push(remove);
     }
+
+    return true;
   }
 }

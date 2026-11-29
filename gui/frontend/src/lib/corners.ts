@@ -216,3 +216,80 @@ function clipSegment(a: Point, b: Point, box: FieldSlice): Segment | undefined {
     { x: a.x + t1 * dx, y: a.y + t1 * dy },
   ];
 }
+
+// Where the markers start for an image of width x height: the saved corners
+// when there are four and they all fit the image (put back in order around
+// the quadrilateral, in case they were saved crossed), else a rectangle
+// inset 15%, so all four handles are visible and draggable at once. Corners
+// saved against a larger image would sit off the canvas. Whole pixels: the
+// host refuses fractional ones, and would refuse the first drag with them.
+export function initialCorners(
+  saved: [number, number][] | undefined,
+  width: number,
+  height: number,
+): Point[] {
+  const points = (saved ?? []).map(([x, y]) => ({ x, y }));
+  if (points.length === 4 && fitsImage(points, width, height)) {
+    return aroundFirst(points);
+  }
+
+  const marginX = Math.round(width * 0.15);
+  const marginY = Math.round(height * 0.15);
+
+  return [
+    { x: marginX, y: marginY },
+    { x: width - marginX, y: marginY },
+    { x: width - marginX, y: height - marginY },
+    { x: marginX, y: height - marginY },
+  ];
+}
+
+export function fitsImage(
+  points: Point[],
+  width: number,
+  height: number,
+): boolean {
+  return points.every(
+    (p) => p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height,
+  );
+}
+
+// A dragged marker: on the image, in whole pixels.
+export function clampToImage(p: Point, width: number, height: number): Point {
+  return {
+    x: Math.round(Math.max(0, Math.min(width, p.x))),
+    y: Math.round(Math.max(0, Math.min(height, p.y))),
+  };
+}
+
+// How corners picked at resolution relate to a width x height image: the
+// same size, the same aspect (rescaleCorners maps them), another aspect, or
+// unknown (no resolution saved).
+export type ResolutionStatus = "ok" | "rescalable" | "aspect" | "unknown";
+
+export function resolutionStatus(
+  resolution: [number, number],
+  width: number,
+  height: number,
+): ResolutionStatus {
+  const [w, h] = resolution;
+  if (w === 0 || h === 0) return "unknown";
+  if (w === width && h === height) return "ok";
+
+  return w * height === h * width ? "rescalable" : "aspect";
+}
+
+// Corners picked at resolution, on an image of the same aspect that's width
+// wide.
+export function rescaleCorners(
+  corners: [number, number][],
+  resolution: [number, number],
+  width: number,
+): Point[] {
+  const factor = width / resolution[0];
+
+  return corners.map(([x, y]) => ({
+    x: Math.round(x * factor),
+    y: Math.round(y * factor),
+  }));
+}

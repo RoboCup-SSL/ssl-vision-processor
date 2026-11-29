@@ -9,10 +9,13 @@
   import { config, cameraDoc } from "./config.svelte";
   import { cameraCount, regionLabel, slotSlice } from "./cameraLayout";
   import {
-    aroundFirst,
+    clampToImage,
     clockwiseFromFirst,
     goalMarkings,
     homography,
+    initialCorners,
+    rescaleCorners,
+    resolutionStatus as compareResolution,
     rotateTo,
     type Point,
   } from "./corners";
@@ -85,29 +88,9 @@
       lastCommitted = json;
       originIndex = 0;
 
-      const saved = (seed?.lineCorners ?? []).map(([x, y]) => ({ x, y }));
-      if (saved.length === 4 && fitsImage(saved)) {
-        corners = aroundFirst(saved);
-
-        return;
-      }
-
-      const marginX = imageWidth * 0.15;
-      const marginY = imageHeight * 0.15;
-      corners = [
-        { x: marginX, y: marginY },
-        { x: imageWidth - marginX, y: marginY },
-        { x: imageWidth - marginX, y: imageHeight - marginY },
-        { x: marginX, y: imageHeight - marginY },
-      ];
+      corners = initialCorners(seed?.lineCorners, imageWidth, imageHeight);
     });
   });
-
-  function fitsImage(points: Point[]): boolean {
-    return points.every(
-      (p) => p.x >= 0 && p.x <= imageWidth && p.y >= 0 && p.y <= imageHeight,
-    );
-  }
 
   // Writes the markers to the document, origin first, with the resolution
   // they were placed against.
@@ -155,10 +138,7 @@
     if (draggingIndex === null) return;
 
     const p = toImagePoint(event.clientX, event.clientY);
-    corners[draggingIndex] = {
-      x: Math.round(Math.max(0, Math.min(imageWidth, p.x))),
-      y: Math.round(Math.max(0, Math.min(imageHeight, p.y))),
-    };
+    corners[draggingIndex] = clampToImage(p, imageWidth, imageHeight);
   }
 
   function endDrag(): void {
@@ -246,11 +226,7 @@
       return "ok";
     }
 
-    const [w, h] = seed.resolution;
-    if (w === 0 || h === 0) return "unknown";
-    if (w === imageWidth && h === imageHeight) return "ok";
-
-    return w * imageHeight === h * imageWidth ? "rescalable" : "aspect";
+    return compareResolution(seed.resolution, imageWidth, imageHeight);
   });
 
   // Same aspect ratio, so the saved corners map onto the new image by a
@@ -258,11 +234,7 @@
   function rescaleSeed(): void {
     if (!seed) return;
 
-    const factor = imageWidth / seed.resolution[0];
-    corners = seed.lineCorners.map(([x, y]) => ({
-      x: Math.round(x * factor),
-      y: Math.round(y * factor),
-    }));
+    corners = rescaleCorners(seed.lineCorners, seed.resolution, imageWidth);
     originIndex = 0;
     commit();
   }

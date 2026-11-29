@@ -27,10 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-29. **Open** 19 · **Partial** 3 · **Done** 47 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 18 · **Partial** 3 · **Done** 48 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. Left of the MVP gate: T7-1 and T7-2 (can trail the tag), and T2-10 (lab machine).
+All blockers are fixed. T7-2 and T7-1's extraction are awaiting commit. Left of the MVP gate: T7-1's component tests (`@testing-library/svelte`, Will to decide) and T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -88,8 +88,8 @@ All blockers are fixed. Left of the MVP gate: T7-1 and T7-2 (can trail the tag),
 | T6-5 | major | Claude + Will | quick start stops at first save | done |
 | T6-6 | minor | Claude | root README pointers | done |
 | T6-7 | nit | Claude | README details | partial |
-| T7-1 | major | Will | no component tests | open |
-| T7-2 | major | Will | untested logic modules | partial |
+| T7-1 | major | Will | no component tests | partial |
+| T7-2 | major | Will | untested logic modules | done |
 | T7-3 | major | Will | flowbite `Input` unmount error (`test.fail`) | done |
 | T7-4 | major | Will + Claude | e2e scenario gaps, axe | done |
 | T7-5 | minor | Claude | frontend coverage tooling | done |
@@ -546,6 +546,8 @@ Overall: the Go side is excellent. Integration-first tests, real sockets, a fake
 There are no component tests. The interactive, math-heavy components (`config/YuvPositionPane.svelte` 1047 lines, `config/CameraPanel.svelte` 650, `config/WeightTriangle.svelte` 529, `CornerPicker.svelte` 450, `config/LayoutMap.svelte` 320) are covered only by e2e tests that mostly assert "it renders".
 Fix: follow the repo's existing pattern of pulling logic out into `.ts` modules and unit-testing those (as `corners.ts` and `cameraLayout.ts` already are). For the remainder, add `@testing-library/svelte` on the existing `jsdom` dev dependency. Priority: corner picking, YUV plane and weight-triangle coordinate math, layout map drag and assignment.
 
+*Progress 2026-11-29 (Claude, at Will's request; uncommitted):* the math is out of the five components and tested: `config/yuvPlane.ts` (screen/V flip, pointer to U/V, gamut fit, wheel step, the painted plane), `config/weights.ts` (barycentric round trip, clamping to the floor, typed-percent input), `corners.ts` (starting corners, clamping, resolution check, rescale), `config/layoutTiles.ts` (tile placement, details corner, video orientation, checked against the composed CSS transforms for all 32 cases) and `config/cameraPanel.ts` (process message priority, device path notes, resolution check, white balance modes). Components keep their behaviour; checked in Chrome against the committed build (plane and triangle drags, tile styles identical). Mutating each module makes its tests fail. **Bug found and fixed:** the corner picker's starting rectangle was fractional on images whose size isn't a multiple of 20 (1280x1024, 2048x1536); the host refused the whole PUT and the first dragged corner jumped back on release. Rounded in `initialCorners`; an e2e test ("a dragged corner stays where it's dropped") fails without it. **Still open:** component tests proper (`@testing-library/svelte`, a new dev dependency; Will to decide).
+
 **T7-2 | major | Will | untested logic modules**
 None of these has a test:
 - `wrapper-bus.ts` (147 lines): reconnect, resubscribe and latest-value cache. Every live view depends on it, and a regression here looks like "the GUI froze".
@@ -560,6 +562,9 @@ None of these has a test:
 
 Fix: unit tests, with a fake `WebSocket` for `wrapper-bus` (close → reconnect → resubscribe → cached value delivered) and a fake `SourceBuffer` for `videoStream`.
 *Progress 2026-11-11 (Claude):* tests added for `wrapper-bus.ts` (98% statements), `logs/hostLog.svelte.ts` (96%), `layout/nav.svelte.ts` (98%), `network.svelte.ts` (99%), `color.svelte.ts` (99%) and `live/draw.ts` (98%, against a recording canvas context). Then `fieldSplit.ts`, `cameraRanges.ts` and `util.ts` (100%). Committed in `1d081ba` (now `0395479` after the T1-1 rewrite). `advanced.svelte.ts` added with T5-1. Still untested: `videoStream.ts`, `cameraSettings`, `wizard`, `lineDetection`, `layoutView`, `preferences` failure paths.
+
+*Done 2026-11-29 (Claude, at Will's request; uncommitted):* tests for all six: `videoStream.test.ts` (fake socket, MediaSource, SourceBuffer and video: format and codec change, append order, follow-live jump, trim, reconnect backoff, decode error, stop), `cameraSettings.test.ts`, `lineDetection.test.ts`, `wizard/wizard.test.ts`, and `preferences.test.ts` (preferences and layout view: stored values, bad JSON, storage that throws). Mutations caught. **Bug found and fixed:** when the SourceBuffer was full, `pump` re-queued the failed append at the front but `trim` put the remove at the back, so every retry hit the same full buffer and that camera's video froze until reload. The remove now goes first.
+
 
 **T7-3 | major | Will | `frontend/e2e/smoke.spec.ts:139-160`**
 Known bug, marked `test.fail()` since `09cf1ee` (2026-10-24): leaving a page while an input is focused throws an uncaught page error (`derived_inert`, "L(...) is not a function") from flowbite-svelte 1.33.1's `Input` calling `onblur` after unmount. That is the most common editing path (type a value, click another tab). The edit itself saves; any other impact of the uncaught error is unverified. 1.33.1 is the newest release in range, so there is no upgrade fix.
