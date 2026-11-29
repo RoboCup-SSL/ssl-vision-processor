@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    # v2.0-alpha is the integration branch until it merges to master.
+    branches: [master, v2.0-alpha]
   pull_request:
 
 # A second push to the same PR makes the first run's result irrelevant.

@@ -27,10 +27,10 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-25. **Open** 20 · **Partial** 3 · **Done** 46 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 19 · **Partial** 3 · **Done** 47 · **v2.1** 1 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. T7-4 is awaiting commit. Left of the MVP gate: T7-1 and T7-2 (can trail the tag), and T2-10 (lab machine).
+All blockers are fixed. Left of the MVP gate: T7-1 and T7-2 (can trail the tag), and T2-10 (lab machine).
 
 **Needs the lab PoE machine:** T2-10.
 
@@ -41,7 +41,7 @@ All blockers are fixed. T7-4 is awaiting commit. Left of the MVP gate: T7-1 and 
 | T1-3 | major | Claude + Will | package description promises a VP package that doesn't exist | done |
 | T1-4 | minor | Claude | tarball and `-bin` amd64 only (absorbs L-3) | open |
 | T1-5 | minor | Claude | stale toolchain and dependencies | done |
-| T1-6 | minor | Claude | CI skips the `v2.0-alpha` branch | open |
+| T1-6 | minor | Claude | CI skips the `v2.0-alpha` branch | done |
 | T1-7 | minor | Claude | no Go linter beyond vet | done |
 | T1-8 | minor | Claude | `setup.sh` still offers `geom_publisher` | open |
 | T1-9 | nit | Claude | legacy `.gitlab-ci.yml` | done |
@@ -197,6 +197,8 @@ Fix: bump all three before tagging. Add `govulncheck` as a non-blocking CI step,
 **T1-6 | minor | Claude | `.github/workflows/ci.yml:3-6`**
 CI runs on `push: [master]` and PRs only. `v2.0-alpha`, the integration branch the MVP ships from, is tested only when a PR targets it; direct pushes and merges into it (e.g. `443d12a`, `fd10e0b`) are never built.
 Fix: add `v2.0-alpha` (or `v*-alpha`) to `push.branches` until it merges.
+
+*Done 2026-11-29 (Claude, at Will's request):* `push.branches` is `[master, v2.0-alpha]`. Releases are unaffected: `release.yml` runs on `v*` tags only, whatever branch they're on. Drop `v2.0-alpha` from the list once it merges to master.
 
 **T1-7 | minor | Claude | `gui/Makefile`, CI**
 No Go linter beyond `vet`. staticcheck finds two things today (`internal/config/store_test.go:506` dead assignment; `internal/logging/logging.go:83` deprecated `tint.NewHandler`).
@@ -354,7 +356,7 @@ Fix: set `lastSynced` only after a 2xx. On a network error, set `config.error` (
 
 *2026-11-25, remaining gap:* an edit made while the host is down is still lost if the page had already edited since the host started (its revision is then ahead of the restarted host's 1): the retry gets a 409, and the page says "Edited elsewhere" and reloads. Unsaved edits from before the restart are lost too, since they live in the host. Found with a throwaway e2e probe.
 
-*2026-11-25, gap closed (Claude, at Will's request; uncommitted):* `config.state` has a `run`, and revisions start at random, so a page can tell a restart from another page's edit and an old revision never matches by luck. A page that lost unsaved changes or an unsent edit asks: use its version or the host's. 6 unit tests, 4 e2e.
+*2026-11-25, gap closed (Claude, at Will's request; committed `e984aa6`):* `config.state` has a `run`, and revisions start at random, so a page can tell a restart from another page's edit and an old revision never matches by luck. A page that lost unsaved changes or an unsent edit asks: use its version or the host's. 6 unit tests, 4 e2e.
 Found by the new e2e test, and fixed: Save as and Load reset the file name being typed every second, when `config.state` arrived, so a save could go to the current file instead.
 
 **T4-3 | minor | Will | `config.svelte.ts:170`**
@@ -577,7 +579,7 @@ E2E doesn't cover the first-release paths most likely to go wrong. Missing scena
 
 Fix: add `@axe-core/playwright` to "every page renders" (cheap, catches label and contrast regressions), then the scenarios above. Track 5 will refine the list.
 
-*Done 2026-11-25 (Claude, at Will's request; uncommitted):* the four scenarios Will chose, on hosts the tests start and stop themselves (`e2e/host.ts`): no camera selected → driver chosen → running, a crash loop and its recovery (`cameras.spec.ts`), a host restart under an open page (`restart.spec.ts`), and save as/load (`smoke.spec.ts`). `serve.mjs` now also isolates the tracker and video groups. Mutating the code behind them makes them fail; 5 repeats of the new specs passed. Left out: competition-mode alerts (Go tests), narrow viewport (no phone support), accessibility (v2.1).
+*Done 2026-11-25 (Claude, at Will's request; committed `f3fb82b`):* the four scenarios Will chose, on hosts the tests start and stop themselves (`e2e/host.ts`): no camera selected → driver chosen → running, a crash loop and its recovery (`cameras.spec.ts`), a host restart under an open page (`restart.spec.ts`), and save as/load (`smoke.spec.ts`). `serve.mjs` now also isolates the tracker and video groups. Mutating the code behind them makes them fail; 5 repeats of the new specs passed. Left out: competition-mode alerts (Go tests), narrow viewport (no phone support), accessibility (v2.1).
 
 **T7-5 | minor | Claude | `frontend/package.json`**
 No way to measure frontend coverage (`@vitest/coverage-v8` isn't installed, so `vitest --coverage` fails). Add it and a `test:coverage` script; report only, don't gate.
