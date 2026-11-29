@@ -180,7 +180,7 @@ Fix: run `make check` (including e2e) in the release job before building, or gat
 The package description says "The camera processing itself, vision_processor, is packaged separately", but no vision_processor package exists yet (the CV deb is planned). A new user who installs the `.deb` from the first release has a GUI with nothing to talk to, and nothing on the release page says how to get vision_processor. The `v*` tag also reads as a release of the whole repo while it ships only the GUI.
 Fix: until the CV deb ships, change the description to "build vision_processor from source: see <link>". Give the GitHub Release a body template (`--notes-file`) saying what's included and pointing at the vision_processor build steps. Decide whether GUI releases get their own tag prefix once the CV deb exists.
 
-*Done 2026-11-25 (Claude, at Will's request; committed):* the package description says to build vision_processor from source. `packaging/release-notes.md` heads the generated release notes with the same and what each file is. Open question for later: a separate tag prefix once the vision_processor package exists.
+*Done 2026-11-25 (Claude, at Will's request; committed):* the package description says to build vision_processor from source. `packaging/release-notes.md` heads the generated release notes with the same and what each file is. Open question for later: a separate tag prefix once the vision_processor package exists. *2026-11-29:* settled by `65e14a7`: one `v*` tag releases both packages, so no separate prefix; the description and release notes now name `ssl-vision-processor`.
 
 **T1-4 | minor | Claude | `gui/Makefile:63-75`**
 The tarball and `-bin` are built only for the host's `GOARCH` (amd64 in CI), while the debs are amd64 and arm64. arm64 users (Pi, Jetson) get the deb but no standalone binary, though `gui/README.md` presents the standalone binary as the first install path.
@@ -742,7 +742,7 @@ These came up during the review. They're out of scope for the MVP and not findin
 
 Not findings against this review. Recorded so they aren't lost.
 
-- **vision_processor's `camera.driver` fallback is `SPINNAKER`** (mirrored by `/api/schema`). The host-side fix is T5-3. A FOSS-first default in C++ belongs with the CV `.deb` work.
+- **vision_processor's `camera.driver` fallback is `SPINNAKER`** (mirrored by `/api/schema`). The host-side fix is T5-3. A FOSS-first default in C++ belongs with the CV `.deb` work. *2026-11-29:* the CV `.deb` (`65e14a7`) works around it instead: its services' `ExecCondition` (`ssl-vision-processor-cameras ready`) skips a camera with no driver set, like DUMMY. The C++ default is unchanged.
 - **Geometry ping-pong, seen while testing T1-5.** With a locked calibration whose aspect doesn't match the image, vision_processor and the host kept replacing each other's geometry: about one "New geometry received" a second, each a ~95 ms frame on a CPU, and the host raised its "another host is sending" conflict. It depended on start timing. Not investigated.
 - **The announce is sent from inside the frame loop and built once at startup** (`gui/CLAUDE.md` "Not yet built"). A vision_processor whose camera blocks never announces, so it is invisible to discovery exactly when it's broken. Related to T5-2, which covers the supervised case host-side.
 - **SIGTERM is checked only between frames**, so a blocked `readImage()` needs the supervisor's SIGKILL fallback. That works today; a cleaner C++ shutdown would shorten restarts.

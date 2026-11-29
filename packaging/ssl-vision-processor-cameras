@@ -52,16 +52,19 @@ case "${1:-}" in
 --system) shift ;;
 -h | --help | "") usage ;;
 esac
+[ $# -gt 0 ] || usage
 cmd="$1"
 shift
 
 if [ "$mode" = user ]; then
 	[ "$(id -u)" -ne 0 ] || die "--user sets up your own services: run it without sudo"
 	confdir="${XDG_CONFIG_HOME:-$HOME/.config}/rcssl/vision-processor"
+	env_file="$confdir/environment"
 	systemd_up=true
 	sctl() { systemctl --user "$@"; }
 else
 	confdir=/etc/rcssl/vision-processor
+	env_file=/etc/default/ssl-vision-processor
 	systemd_up=false
 	[ ! -d /run/systemd/system ] || systemd_up=true
 	sctl() { systemctl "$@"; }
@@ -425,7 +428,7 @@ opencl_advice() {
 			;;
 		amd)
 			if ! has_icd rusticl.icd amdocl64.icd amdocl64_*.icd mesa.icd; then
-				echo "AMD GPU without an OpenCL driver: sudo apt install mesa-opencl-icd, then RUSTICL_ENABLE=radeonsi in /etc/default/ssl-vision-processor (or install ROCm)"
+				echo "AMD GPU without an OpenCL driver: sudo apt install mesa-opencl-icd, then RUSTICL_ENABLE=radeonsi in $env_file (or install ROCm)"
 			fi
 			;;
 		nvidia)

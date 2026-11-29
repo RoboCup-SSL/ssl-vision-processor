@@ -3,6 +3,20 @@ set -e
 
 package=ssl-vision-processor
 
+# At the top: loading debconf runs this script again from the start under it.
+# Its stdout is debconf's protocol until db_stop, so read the answers and stop
+# it before anything runs that might print.
+. /usr/share/debconf/confmodule
+service=none
+cameras=""
+if db_get $package/service; then
+	service="$RET"
+fi
+if db_get $package/cameras; then
+	cameras=$(printf '%s' "$RET" | tr -d ,)
+fi
+db_stop
+
 case "$1" in
 configure | abort-upgrade | abort-deconfigure | abort-remove)
 	systemd-sysusers /usr/lib/sysusers.d/$package.conf
@@ -19,17 +33,8 @@ configure | abort-upgrade | abort-deconfigure | abort-remove)
 	fi
 
 	if [ "$1" = configure ] && { [ -z "$2" ] || [ -n "${DEBCONF_RECONFIGURE:-}" ]; }; then
-		# A new install or dpkg-reconfigure: apply the answers.
-		. /usr/share/debconf/confmodule
-		db_get $package/service
-		service="$RET"
-		db_get $package/cameras
-		cameras=$(printf '%s' "$RET" | tr -d ,)
-		# debconf reads this script's stdout as its protocol until db_stop, so
-		# stop it before running anything that prints.
-		db_stop
-
-		# One argument per camera.
+		# A new install or dpkg-reconfigure: apply the answers. One argument
+		# per camera.
 		# shellcheck disable=SC2086
 		/usr/lib/$package/configure-service "$service" $cameras
 	elif [ -d /run/systemd/system ]; then

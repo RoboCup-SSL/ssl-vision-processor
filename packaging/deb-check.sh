@@ -83,6 +83,38 @@ if udevadm verify --help >/dev/null 2>&1; then
 		fail "the udev rules don't verify"
 fi
 
+# The service's sandbox lets it open cameras and GPUs, which the test video
+# and PoCL never do. Nodes for a V4L and a DRM device that don't exist: opening
+# one fails with "No such device" when the sandbox allows it, and "Operation
+# not permitted" when it doesn't (ProtectClock= did that on systemd 249).
+mknod -m 0666 /dev/rcssl-test-v4l c 81 250
+mknod -m 0666 /dev/rcssl-test-drm c 226 250
+cat >/opt/rcssl-devtest.sh <<'EOF'
+for dev in /dev/rcssl-test-v4l /dev/rcssl-test-drm; do
+	(exec 3<"$dev") 2>&1 || true
+done
+EOF
+$helper add --no-start 7 none 2>/dev/null
+mkdir -p "/run/systemd/system/$(unit 7).d"
+cat >"/run/systemd/system/$(unit 7).d/devtest.conf" <<'EOF'
+[Service]
+Type=oneshot
+Restart=no
+ExecCondition=
+ExecStart=
+ExecStart=/bin/sh /opt/rcssl-devtest.sh
+EOF
+systemctl daemon-reload
+systemctl start "$(unit 7)"
+opened=$(journalctl -u "$(unit 7)" --no-pager -o cat)
+rm -r "/run/systemd/system/$(unit 7).d" /opt/rcssl-devtest.sh /dev/rcssl-test-v4l /dev/rcssl-test-drm "$conf/cam7.yml"
+systemctl daemon-reload
+if printf '%s\n' "$opened" | grep -q 'not permitted' ||
+	[ "$(printf '%s\n' "$opened" | grep -c 'No such device')" != 2 ]; then
+	printf '%s\n' "$opened" >&2
+	fail "the service can't open camera or GPU devices"
+fi
+
 # A camera from the test video.
 $helper add 1 "$video"
 grep -qx 'cam_id: 1' $conf/cam1.yml || fail "cam1.yml has the wrong cam_id"

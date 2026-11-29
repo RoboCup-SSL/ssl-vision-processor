@@ -53,7 +53,6 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectControlGroups=yes
-ProtectClock=yes
 ProtectHostname=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
@@ -63,7 +62,9 @@ LockPersonality=yes
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 # Not MemoryDenyWriteExecute: OpenCL drivers compile kernels at run time, into
-# memory that's written and then executed.
+# memory that's written and then executed. Not ProtectClock: on systemd 249
+# (Ubuntu 22.04) it also blocks every device, cameras and GPUs included, and
+# the empty CapabilityBoundingSet already stops setting the clock.
 
 [Install]
 WantedBy=multi-user.target
