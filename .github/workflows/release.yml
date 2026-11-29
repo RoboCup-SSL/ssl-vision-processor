@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        release: ["22.04", "24.04", "26.04"]
+        release: ["24.04", "26.04"]
     steps:
       # The version comes from git describe, which needs the tags.
       - uses: actions/checkout@v4

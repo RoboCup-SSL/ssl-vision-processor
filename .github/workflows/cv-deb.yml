@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ["22.04", "24.04", "26.04"]
+        release: ["24.04", "26.04"]
     steps:
       # The package version counts commits, which needs the history.
       - uses: actions/checkout@v4

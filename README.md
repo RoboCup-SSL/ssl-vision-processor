@@ -18,7 +18,7 @@ for all vision_processors, teams and the game controller.
 locks in calibrations, and publishes the geometry. To use it, see [`gui/README.md`](gui/README.md); to work on it,
 see [`gui/DEVELOPMENT.md`](gui/DEVELOPMENT.md).
 
-## Installing from packages (Ubuntu 22.04, 24.04, 26.04)
+## Installing from packages (Ubuntu 24.04, 26.04)
 
 Each release has a `.deb` of vision_processor per Ubuntu LTS, `ssl-vision-processor_*~ubuntu<release>_amd64.deb`,
 with FireWire and V4L support (not Spinnaker or mvIMPACT). It runs each camera as its own service:
@@ -28,8 +28,8 @@ with FireWire and V4L support (not Spinnaker or mvIMPACT). It runs each camera a
     sudo ssl-vision-processor-cameras add 0 /dev/v4l/by-id/usb-...-video-index0
     ssl-vision-processor-cameras opencl                    # is the GPU's OpenCL driver installed?
 
-It needs an OpenCL driver. Without a GPU's it falls back to the CPU (PoCL), which doesn't work yet on Ubuntu 26.04, or
-on 22.04 with CPUs newer than its PoCL: those need a GPU's OpenCL driver. See `man ssl-vision-processor-cameras`, and
+It needs an OpenCL driver. Without a GPU's it falls back to the CPU (PoCL), which doesn't work yet on Ubuntu 26.04: there
+it needs a GPU's OpenCL driver. See `man ssl-vision-processor-cameras`, and
 [packaging/README.md](packaging/README.md) for how it's built. The GUI is
 packaged separately, as `ssl-vision-processor-gui`: see [gui/README.md](gui/README.md).
 

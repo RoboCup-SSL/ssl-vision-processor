@@ -43,8 +43,8 @@ needs an OpenCL driver. It takes the first GPU it finds, on any platform, and
 otherwise any device, such as PoCL on the CPU, which works but is much slower.
 Its log says which: the
 .B Using device:
-line. The CPU fallback doesn't work yet on Ubuntu 26.04, or on 22.04 with CPUs
-newer than its PoCL: those need a GPU's OpenCL driver.
+line. The CPU fallback doesn't work yet on Ubuntu 26.04: there it needs a GPU's
+OpenCL driver.
 .B ssl-vision-processor-cameras opencl
 shows the GPUs and OpenCL drivers installed, and the package a GPU is missing.
 Environment for every camera service, such as

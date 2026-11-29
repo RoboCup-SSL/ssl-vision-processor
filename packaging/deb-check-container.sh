@@ -3,7 +3,7 @@
 # Runs deb-check.sh on each release's package from build-deb.sh, each in a
 # throwaway ubuntu:<release> container running systemd:
 #
-#   packaging/deb-check-container.sh            # 22.04, 24.04 and 26.04
+#   packaging/deb-check-container.sh            # 24.04 and 26.04
 #   packaging/deb-check-container.sh 24.04
 #
 # The containers are privileged, as systemd needs, and removed afterwards.
@@ -14,7 +14,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 
 releases=("$@")
-[ ${#releases[@]} -gt 0 ] || releases=(22.04 24.04 26.04)
+[ ${#releases[@]} -gt 0 ] || releases=(24.04 26.04)
 
 status=0
 for release in "${releases[@]}"; do

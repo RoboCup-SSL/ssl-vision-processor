@@ -8,7 +8,7 @@ GUI's `-runCameras` uses whichever `vision_processor` is on `PATH`, this package
 ## Building
 
 ```sh
-packaging/build-deb.sh          # Ubuntu 22.04, 24.04 and 26.04
+packaging/build-deb.sh          # Ubuntu 24.04 and 26.04
 packaging/build-deb.sh 24.04    # one release
 ```
 
@@ -20,8 +20,8 @@ mvIMPACT can't be redistributed this way; a restricted release is a separate, la
 
 ### Why Docker
 
-`vision_processor` links against shared libraries whose versions differ by release (OpenCV is `4.5d` on 22.04, `406` on
-24.04 and `410` on 26.04; FFmpeg 4, 6 and 8), so a package only installs on the release it was built on. The
+`vision_processor` links against shared libraries whose versions differ by release (OpenCV is `406` on 24.04 and `410` on
+26.04; FFmpeg 6 and 8), so a package only installs on the release it was built on. The
 [`Dockerfile`](Dockerfile) is that build machine: a stock `ubuntu:<release>` with the release's `-dev` packages and the
 packaging tools. Nothing from it ships. It's not nix: an Ubuntu package has to be built against Ubuntu's libraries.
 
@@ -102,13 +102,16 @@ The CPU fallback doesn't work everywhere yet, so those machines need a GPU's Ope
 
 | Release | PoCL | CPU fallback                                                                                         |
 | ------- | ---- | ---------------------------------------------------------------------------------------------------- |
-| 22.04   | 1.8  | Works on CPUs its LLVM 13 knows; newer ones (e.g. AMD Zen 4 and 5) fail: `unknown target CPU 'generic'` |
 | 24.04   | 5.0  | Works                                                                                                |
 | 26.04   | 6.0  | Doesn't work: it refuses one of vision_processor's image formats (`Image creation error: -59`)       |
 
 On 26.04 the warning at install says so when there's no GPU driver. Mesa's software Rusticl
 (`mesa-opencl-icd` with `RUSTICL_ENABLE=llvmpipe`) does run vision_processor there, and `deb-check.sh` uses it to stand
 in for a GPU; it isn't the package's default.
+
+Ubuntu 22.04 isn't built. Its PoCL (1.8, LLVM 13) fails on CPUs newer than its LLVM, such as AMD Zen 4 and 5
+(`unknown target CPU 'generic'`), and GitHub's runners are among them, so the package couldn't be checked there.
+Its systemd (249) also blocks every device under `ProtectClock=` (see the unit file).
 
 ## Later: a restricted Spinnaker package
 

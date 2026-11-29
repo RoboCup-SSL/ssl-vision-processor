@@ -4,7 +4,7 @@
 # default all of them, each in a stock ubuntu:<release> container so the
 # binary links against that release's own libraries:
 #
-#   packaging/build-deb.sh              # 22.04, 24.04 and 26.04
+#   packaging/build-deb.sh              # 24.04 and 26.04
 #   packaging/build-deb.sh 24.04
 #
 # The packages land in build-deb/, one per release:
@@ -24,7 +24,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 
 releases=("$@")
-[ ${#releases[@]} -gt 0 ] || releases=(22.04 24.04 26.04)
+[ ${#releases[@]} -gt 0 ] || releases=(24.04 26.04)
 
 fail() {
 	echo "build-deb: $*" >&2
@@ -52,10 +52,9 @@ CGO_ENABLED=0 go -C "$here" build -o "$tools/nfpm" github.com/goreleaser/nfpm/v2
 
 for release in "${releases[@]}"; do
 	case "$release" in
-	22.04) dist=jammy ;;
 	24.04) dist=noble ;;
 	26.04) dist=resolute ;;
-	*) fail "unknown release $release: 22.04, 24.04 or 26.04" ;;
+	*) fail "unknown release $release: 24.04 or 26.04 (packaging/README.md)" ;;
 	esac
 
 	echo "build-deb: Ubuntu $release ($dist)"

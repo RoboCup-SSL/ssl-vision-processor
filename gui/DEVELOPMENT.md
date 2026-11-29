@@ -175,9 +175,7 @@ One tag releases both programs: the GUI's files above, and vision_processor's `.
 
 2. **Optionally, check it locally first.** From `gui/`, in `nix develop`: `make check` and `make release-check`.
    For vision_processor's packages, from the repository root: `packaging/build-deb.sh`, then
-   `packaging/deb-check-container.sh` (needs Docker). On an AMD Zen 4 or 5 machine, 22.04's check stops at
-   `camera 1 stopped`: its PoCL can't compile for those CPUs (`packaging/README.md`, OpenCL). That's this machine,
-   not the package.
+   `packaging/deb-check-container.sh` (needs Docker).
 
 3. **Pick the version.** `v<major>.<minor>.<patch>`, with `-alpha.<n>`, `-beta.<n>` or `-rc.<n>` for a pre-release:
    `v2.0.0-alpha.1`. The packages' version is the same with `~` for the `-` (`2.0.0~alpha.1`), so it sorts before
@@ -190,7 +188,10 @@ One tag releases both programs: the GUI's files above, and vision_processor's `.
    git push origin v2.0.0-alpha.1
    ```
 
-5. **Wait for the Release workflow.** `gh run watch`, or the repository's Actions tab. vision_processor's three
+5. **Wait for the Release workflow.** It can take a few minutes to appear. `gh run list --event push --limit 3`
+   shows it, then `gh run watch <id>` follows it; or the repository's Actions tab. (`gh run watch` alone lists only
+   runs already in progress, and `gh run list --workflow release.yml` answers 404 until the workflow's first run.)
+   vision_processor's two
    packages build and are checked first, each under systemd in a container. Then one job runs `make check`,
    `make release-check` and the GUI's package checks on the tagged commit, and drafts the GitHub Release. If any
    step fails, nothing is drafted.
@@ -198,7 +199,7 @@ One tag releases both programs: the GUI's files above, and vision_processor's `.
 6. **Check the draft.** Only maintainers see a draft. `gh release view v2.0.0-alpha.1` lists its files:
 
    - the GUI's `amd64` `.tar.gz` and `-bin` (the bare binary), and its `.deb` for `amd64` and `arm64`;
-   - `ssl-vision-processor_*~ubuntu22.04`, `24.04` and `26.04` `_amd64.deb`;
+   - `ssl-vision-processor_*~ubuntu24.04_amd64.deb` and `~ubuntu26.04`;
    - `SHA256SUMS`.
 
    Download them (`gh release download v2.0.0-alpha.1 -D <empty folder>`), then run
