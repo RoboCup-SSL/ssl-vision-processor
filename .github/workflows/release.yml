@@ -54,6 +54,15 @@ jobs:
         run: |
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          # Links in the notes open this release's files, not master's.
+          sed "s#/blob/master/#/blob/$GITHUB_REF_NAME/#g" gui/packaging/release-notes.md > "$RUNNER_TEMP/notes.md"
+          # Our notes, then GitHub's list of merged PRs since the last
+          # release. The first has no last release, and GitHub would list
+          # every PR in the repository's history, so it gets our notes only.
+          notes=(--notes-file "$RUNNER_TEMP/notes.md")
+          if last=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null); then
+            notes+=(--generate-notes --notes-start-tag "$last")
+          fi
           gh release create "$GITHUB_REF_NAME" --draft "${prerelease[@]}" --verify-tag \
-            --notes-file gui/packaging/release-notes.md --generate-notes \
+            "${notes[@]}" \
             gui/bin/release/*.tar.gz gui/bin/release/*-bin gui/bin/release/*.deb gui/bin/release/SHA256SUMS

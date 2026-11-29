@@ -510,6 +510,8 @@ Fix: absolute GitHub URLs for links out of `gui/`, keeping `#anchors` relative. 
 
 *Done 2026-11-18 (Claude, at Will's request):* the links to the root README and `DEVELOPMENT.md` are absolute GitHub URLs (`blob/master/gui/…`, which resolve once `gui/` is on master). `TestReadmeLinksWorkOutsideTheRepo` fails on any README link that isn't an `#anchor` or a full URL.
 
+*2026-11-29 (Claude, at Will's request):* the release workflow rewrites the notes' `blob/master/` links to `blob/<tag>/`, so a release's quick-start link opens that release's README. The README's own `DEVELOPMENT.md` link (contributors only) stays on master and 404s until `gui/` is merged there. Same change: GitHub's generated PR list is added only from the second release on, starting at the previous `v*` tag; for the first it would list every PR in the repository's history (checked with the generate-notes API).
+
 **T6-5 | major | Claude + Will | `gui/README.md` quick start, Cameras**
 The quick start ends after the first save. A new user is then left with a GUI showing warnings (T5-4) and no cameras, and the guide's next steps are much further down. The webcam steps also document the T5-3 trap as an instruction ("ready to go… once its driver is set to OPENCV on the Camera Settings page"). The troubleshooting table has no row for the commonest local failure: vision_processor keeps restarting (wrong driver, busy device).
 Fix:
