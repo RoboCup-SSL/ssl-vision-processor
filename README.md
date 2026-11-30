@@ -6,18 +6,32 @@ It currently supports Teledyne FLIR (Spinnaker), Matrix Vision (Bluefox3/mvIMPAC
 
 ![Software architecture](architecture.png)
 
-The `vision_processor` is the image processing component that processes a camera feed
+The `ssl-vision-processor` is the image processing component that processes a camera feed
 to multicast the detected robot and ball positions and a debug video livestream.
 The geometry publisher `geom_publisher.py` publishes the field geometry
-for all vision_processors, teams and the game controller.
-`cam_viewer.py` opens the `mpv` video player with the camera streams from the vision_processor instances.
+for all ssl-vision-processors, teams and the game controller.
+`cam_viewer.py` opens the `mpv` video player with the camera streams from the ssl-vision-processor instances.
 
 ## GUI
 
-A Go host plus a browser UI, replacing `geom_publisher.py` for anyone running it:
+`gui/` is a browser interface that replaces `geom_publisher.py`: it holds the field geometry and camera settings,
+locks in calibrations, and publishes the geometry. To use it, see [`gui/README.md`](gui/README.md); to work on it,
+see [`gui/DEVELOPMENT.md`](gui/DEVELOPMENT.md).
 
-- `gui/` — Go host (`cmd/ssl-vision-processor-gui`). Owns the field geometry, absorbs calibrations from vision processors over multicast, and serves the embedded frontend, JSON API, a WebSocket for live updates, and debug snapshot images all on one port. A single binary you can download and run: see [`gui/README.md`](gui/README.md). To work on it, run `cd gui && make run` and see [`gui/DEVELOPMENT.md`](gui/DEVELOPMENT.md); [`gui/ARCHITECTURE.md`](gui/ARCHITECTURE.md) covers its design.
-- `gui/frontend/` — Svelte 5 + TypeScript + Vite, embedded into the Go binary. Run standalone with `cd gui && make proto && cd frontend && npm install && npm run dev` (proxies `/api` and `/ws` to the Go host), or serve it from the Go host directly with `make run`. `make proto` regenerates the protobuf bindings the frontend imports (not committed to git; needs `buf`, or use `nix develop`, see [`gui/CLAUDE.md`](gui/CLAUDE.md)) and only needs to be rerun after the `proto/` submodule changes. See [`gui/frontend/README.md`](gui/frontend/README.md).
+## Installing from packages (Ubuntu 24.04, 26.04)
+
+Each release has a `.deb` of ssl-vision-processor per Ubuntu LTS, `ssl-vision-processor_*-ubuntu<release>_amd64.deb`,
+with FireWire and V4L support (not Spinnaker or mvIMPACT). It runs each camera as its own service:
+
+    sudo apt install ./ssl-vision-processor_*-ubuntu24.04_amd64.deb
+    ssl-vision-processor-cameras devices                   # the cameras plugged in
+    sudo ssl-vision-processor-cameras add 0 /dev/v4l/by-id/usb-...-video-index0
+    ssl-vision-processor-cameras opencl                    # is the GPU's OpenCL driver installed?
+
+It needs an OpenCL driver. Without a GPU's it falls back to the CPU (PoCL), which doesn't work yet on Ubuntu 26.04: there
+it needs a GPU's OpenCL driver. See `man ssl-vision-processor-cameras`, and
+[packaging/README.md](packaging/README.md) for how it's built. The GUI is
+packaged separately, as `ssl-vision-processor-gui`: see [gui/README.md](gui/README.md).
 
 ## Dependency installation and compilation
 
@@ -31,7 +45,7 @@ Arch based distributions: `pacman -S make python-protobuf python-yaml mpv`
 
 Installation with PIP: `pip install protobuf pyyaml`
 
-### vision_processor automatic (recommended)
+### ssl-vision-processor automatic (recommended)
 
 1. Install the camera SDK required for your camera type
    (Arch user repository mvIMPACT: `mvimpact-acquire` Spinnaker: `spinnaker-sdk`)
@@ -40,7 +54,7 @@ Installation with PIP: `pip install protobuf pyyaml`
    or you want, need or have a different OpenCL driver skip the driver installation with `SKIP_DRIVERS=1 ./setup.sh`.
 
 
-### vision_processor manual
+### ssl-vision-processor manual
 
 1. Install the camera SDK required for your camera type
    (Arch user repository mvIMPACT: `mvimpact-acquire` Spinnaker: `spinnaker-sdk`)
@@ -56,11 +70,11 @@ Installation with PIP: `pip install protobuf pyyaml`
    - yaml-cpp
    - libdc1394 (optional, for FireWire cameras)
 
-3. Compile vision_processor:
+3. Compile ssl-vision-processor:
 
     git submodule update --init --recursive
     cmake -B build .
-    make -C build vision_processor
+    make -C build ssl-vision-processor
 
    The same works inside `nix develop` (see `flake.nix`). A build directory belongs to the toolchain that configured
    it: to switch between nix and the distro packages, delete `build` first, or CMake stops with an error.
@@ -73,13 +87,13 @@ Installation with PIP: `pip install protobuf pyyaml`
    `config[X].yml` for each camera, and fill it in. Skip the `geometry` section for now.
    The camera ids are assigned like in ssl-vision:
    ![Camera id pattern](camera_ids.png)
-3. Start `build/vision_processor config[X].yml` for each camera.
+3. Start `build/ssl-vision-processor config[X].yml` for each camera.
 4. Tune the orientation and position of each camera.
    You can view the camera feeds with `python/cam_viewer.py --cameras <X>`.
-5. Restart the `vision_processor`s for the generation of a new sample image `img/[X].raw.jpg`
+5. Restart the `ssl-vision-processor`s for the generation of a new sample image `img/[X].raw.jpg`
    and complete the `geometry` section of each camera config with it.
    Visual explanation how to determine `line_corners`: ![Line corner example](line_corners.png)
-6. Restart all `vision_processor`s to pick up the new `geometry` section.
+6. Restart all `ssl-vision-processor`s to pick up the new `geometry` section.
    Subsequent edits to thresholds, tracking limits and color references in `config[X].yml`
    are picked up live (within ~0.5 s) without a restart; camera, geometry, network and stream
    sections still require a restart.
@@ -155,7 +169,7 @@ H.264 RTSP streams can silently produce corrupted frames on slower or throttled 
 
 With Spinnaker available, the build also produces `build/spinnaker_probe`, a binary that creates a dump of a camera's
 settings (GenICam node maps) as JSON, including the pixel format the driver will select on that camera.
-It never changes camera settings. Stop the `vision_processor` using the camera first.
+It never changes camera settings. Stop the `ssl-vision-processor` using the camera first.
 
     build/spinnaker_probe --list                    # connected cameras
     build/spinnaker_probe --serial <S> -o cam.json  # dump one camera

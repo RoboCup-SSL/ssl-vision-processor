@@ -46,7 +46,7 @@
   let page = $derived(PAGE[item.id]);
   let before = $derived(pendingBefore(item.id, items));
   let doneWhen = $derived(
-    // This host runs the vision_processors itself (-runCameras).
+    // This host runs the ssl-vision-processors itself (-runCameras).
     item.id === "processors" && processes.list.length > 0
       ? text.items.processors.doneWhenSupervised
       : words.doneWhen,

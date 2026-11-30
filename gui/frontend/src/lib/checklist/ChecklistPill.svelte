@@ -36,8 +36,10 @@
       ariaLabel={text.complete}
     />
   {:else}
-    <Badge rounded color={needsAttention ? "yellow" : "gray"}
-      >{done}/{items.length}</Badge
+    <Badge
+      rounded
+      color={needsAttention ? "yellow" : "gray"}
+      title={text.progress(done, items.length)}>{done}/{items.length}</Badge
     >
   {/if}
 </Button>

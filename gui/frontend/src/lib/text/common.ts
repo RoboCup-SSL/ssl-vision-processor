@@ -1,7 +1,7 @@
 // Phrases more than one page uses.
 
 export const PLACEHOLDER_RANGE =
-  "Placeholder range until vision_processor reports the camera's.";
+  "Placeholder range until ssl-vision-processor reports the camera's.";
 
 export const NO_HOST = "(no host)";
 

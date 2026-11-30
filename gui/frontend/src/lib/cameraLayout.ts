@@ -109,7 +109,7 @@ export function hostName(camera: CameraDoc): string {
 
 // One color per host, so a split like "host-a covers both left regions"
 // reads at a glance.
-// Tailwind classes from the theme (gui/CLAUDE.md: no hex in components);
+// Tailwind classes from the theme (gui/ARCHITECTURE.md: no hex in components);
 // written out whole so Tailwind generates each. The first is the GUI's
 // primary.
 const HOST_COLORS = [
@@ -189,7 +189,7 @@ function consequence(camera: CameraDoc, to: number): Consequence {
   };
 }
 
-// Whether the host runs every camera's vision_processor itself
+// Whether the host runs every camera's ssl-vision-processor itself
 // (-runCameras). It then gives every region a camera, so a smaller count
 // removes the cameras whose regions are gone.
 export function hostRunsCameras(): boolean {
@@ -208,7 +208,7 @@ export interface PendingMove {
 
 // Whether the physical field is half of the one vision.yml describes
 // (layout.half_field). Only the GUI reads it: the field is stored as the full
-// field it's half of, and vision_processor only ever sees the regions.
+// field it's half of, and ssl-vision-processor only ever sees the regions.
 export function isHalfField(doc: ConfigDocument): boolean {
   return doc.layout?.halfField === true;
 }

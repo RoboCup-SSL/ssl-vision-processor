@@ -29,7 +29,7 @@
   // config.doc.field.fieldLength keeps that meaning always; this toggle
   // just changes what the length input shows and how it's written back, so
   // switching modes never silently mutates already-loaded data. See
-  // gui/CLAUDE.md and src/CameraModel.cpp's visibleFieldExtentEstimation for
+  // gui/ARCHITECTURE.md (Field Coordinates) and src/CameraModel.cpp's visibleFieldExtentEstimation for
   // why length (not width) is what gets halved.
   // It starts as the layout says (layout.half_field, set by the wizard or
   // the Camera Layout page) and can be flipped here for entering numbers.

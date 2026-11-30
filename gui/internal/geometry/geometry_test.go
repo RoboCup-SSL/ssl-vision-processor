@@ -238,7 +238,7 @@ func TestSetLockedRejectsAnIncompleteCalibration(t *testing.T) {
 	}
 }
 
-// Real vision_processor instances wait for the field-geometry template
+// Real ssl-vision-processor instances wait for the field-geometry template
 // before they can calibrate -- Run must hand it to them immediately on
 // startup, not only after the first interval elapses.
 func TestRunPublishesImmediatelyBeforeTheFirstInterval(t *testing.T) {

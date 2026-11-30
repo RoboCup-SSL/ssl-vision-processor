@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -52,6 +55,7 @@ type Store struct {
 	diskHash   string
 	working    Document
 	revision   int64
+	run        string
 	external   *external
 	renderErrs map[int]string
 	live       Applier
@@ -63,7 +67,7 @@ type Store struct {
 
 // Options configures a Store.
 type Options struct {
-	// LocalCameras is a host that runs every camera's vision_processor
+	// LocalCameras is a host that runs every camera's ssl-vision-processor
 	// itself: every region gets a camera, each with this host as its instance
 	// and a config_path of its own (Document.AssignLocal), when loaded or
 	// edited.
@@ -93,6 +97,9 @@ type State struct {
 	// save. Clearing it changes no revision, so it's reported here.
 	FirstRun bool  `json:"firstRun"`
 	Revision int64 `json:"revision"`
+	// Run names this run of the host: it changes when the host restarts,
+	// which drops every unsaved change.
+	Run string `json:"run"`
 	// Changes are what saving would write: disk -> working.
 	Changes []Change `json:"changes"`
 	// External is set while the file on disk differs from what was last
@@ -120,7 +127,14 @@ func Open(path string, live Applier) (*Store, error) {
 
 // OpenWith is Open with options.
 func OpenWith(path string, live Applier, opts Options) (*Store, error) {
-	s := &Store{dir: filepath.Dir(path), path: path, live: live, local: opts.LocalCameras}
+	// Revisions start at random, so one a client got from an earlier run is
+	// always stale rather than sometimes matching. Below 2^52, so they stay
+	// exact as JSON numbers.
+	first := rand.Int64N(1 << 52)
+	s := &Store{
+		dir: filepath.Dir(path), path: path, live: live, local: opts.LocalCameras,
+		revision: first, run: strconv.FormatInt(first, 36),
+	}
 
 	if err := s.loadLocked(path); err != nil {
 		return nil, err
@@ -268,6 +282,9 @@ func (s *Store) update(rev int64, doc Document) (int64, error) {
 	for _, c := range s.working.Cameras {
 		if next := doc.camera(c.CameraID); c.Calibration != nil && (next == nil || next.Calibration == nil) {
 			if err := s.live.Unlock(uint32(c.CameraID)); err != nil {
+				s.restoreLive()
+				s.renderErrs = renderAll(s.working, s.dir, s.path)
+
 				return 0, err
 			}
 		}
@@ -281,14 +298,37 @@ func (s *Store) update(rev int64, doc Document) (int64, error) {
 
 // apply pushes doc into the live system and regenerates config.yml files.
 // doc must already be validated. Callers must hold mu.
+//
+// All or nothing: everything that can fail on doc's contents is built before
+// the live system changes, and a later failure puts the working document's
+// state back.
 func (s *Store) apply(doc Document) error {
-	models, err := doc.ModelsProto()
+	models, locked, err := liveState(doc)
 	if err != nil {
 		return err
 	}
 
 	if err := s.live.ApplyConfig(doc.Field, doc.OptionalFieldLines, models); err != nil {
 		return err
+	}
+
+	if err := s.live.SetLocked(locked); err != nil {
+		s.restoreLive()
+
+		return err
+	}
+
+	s.renderErrs = renderAll(doc, s.dir, s.path)
+
+	return nil
+}
+
+// liveState is what the live system gets from doc: its models and its
+// locked calibrations by camera_id.
+func liveState(doc Document) (*vision.SSL_GeometryModels, map[uint32]*vision.SSL_GeometryCameraCalibration, error) {
+	models, err := doc.ModelsProto()
+	if err != nil {
+		return nil, nil, err
 	}
 
 	locked := map[uint32]*vision.SSL_GeometryCameraCalibration{}
@@ -300,19 +340,31 @@ func (s *Store) apply(doc Document) error {
 
 		calib, err := c.Calibration.Proto()
 		if err != nil {
-			return err
+			return nil, nil, fmt.Errorf("cameras[%d].calibration: %w", c.CameraID, err)
 		}
 
 		locked[uint32(c.CameraID)] = calib
 	}
 
-	if err := s.live.SetLocked(locked); err != nil {
-		return err
+	return models, locked, nil
+}
+
+// restoreLive puts the working document back into the live system after a
+// failed change. It applied once, so it applies again; an error here is
+// only logged, as the caller is already returning the first one.
+func (s *Store) restoreLive() {
+	models, locked, err := liveState(s.working)
+	if err == nil {
+		err = s.live.ApplyConfig(s.working.Field, s.working.OptionalFieldLines, models)
 	}
 
-	s.renderErrs = renderAll(doc, s.dir, s.path)
+	if err == nil {
+		err = s.live.SetLocked(locked)
+	}
 
-	return nil
+	if err != nil {
+		slog.Error("restoring the live geometry after a failed change", "err", err)
+	}
 }
 
 // checkNotOverActive refuses a document that would render a camera's config.yml
@@ -531,7 +583,7 @@ func (s *Store) LockCalibration(camID int) (int64, error) {
 }
 
 // UnlockCalibration removes camID's locked calibration and stops publishing
-// any calibration for it, so its vision_processor calibrates the next time
+// any calibration for it, so its ssl-vision-processor calibrates the next time
 // it starts.
 func (s *Store) UnlockCalibration(camID int) (int64, error) {
 	rev, err := s.editCamera(camID, func(_ *Document, c *Camera) error {
@@ -581,6 +633,7 @@ func (s *Store) State() State {
 		File:         filepath.Base(s.path),
 		FirstRun:     s.working.FirstRun,
 		Revision:     s.revision,
+		Run:          s.run,
 		Changes:      nonNil(Diff(s.disk, s.working)),
 		Cameras:      make([]CameraStatus, 0, len(s.working.Cameras)),
 		RenderErrors: s.renderErrs,

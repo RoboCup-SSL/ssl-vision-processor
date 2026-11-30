@@ -53,6 +53,13 @@ Required for flowbite-svelte, confirmed against the library's own app.css
   --line-strong: var(--color-gray-500);
 }
 
+/* Drawing colors, the same in both themes: the field's green in sketches and
+   previews, and the excluded zone in the weights triangle. */
+:root {
+  --field-green: #0a5c2e;
+  --danger-stroke: #b00020;
+}
+
 /*
 Also required, confirmed against flowbite-svelte's own "Colors" doc page
 (flowbite-svelte.com/docs/pages/colors): a default-colored Button (no `color`

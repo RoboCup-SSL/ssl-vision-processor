@@ -11,12 +11,12 @@ export const geometry = {
   lineDetection: {
     title: "Field line detection",
     restart:
-      "Used when vision_processor calibrates, at startup. With the host running it (-runCameras), it restarts on its own.",
+      "Used when ssl-vision-processor calibrates, at startup. With the host running it (-runCameras), it restarts on its own.",
     locked:
       "This camera's calibration is locked, so it doesn't calibrate and these have no effect until you unlock it.",
     reset: "Back to the shared default",
     defaultIs: (value: string): string =>
-      `vision_processor's default: ${value}.`,
+      `ssl-vision-processor's default: ${value}.`,
     refinement: {
       label: "Refinement",
       notes: [
@@ -67,8 +67,11 @@ export const geometry = {
 
   cornerPicker: {
     title: "Corner picker",
+    noFrame: (camera: number): string =>
+      `No calibration frame from camera ${String(camera)} yet. Its ssl-vision-processor saves one when it starts calibrating, on this machine only; Refresh frame checks again.`,
+    refresh: "Refresh frame",
     intro:
-      "Drag the four markers onto the real field corners in the image below, then click the number on whichever one sits where the goal line meets the touchline nearest this field's (0,0) corner -- that one turns green and becomes first in the output. The other three can be in any order; the calibration algorithm works that out itself. The goal and penalty area this camera should see are drawn dashed through the markers, as vision_processor will read them: if they don't sit on the real ones, the green marker is on the wrong corner. Changes apply when you let go of a marker; Save keeps them.",
+      "Drag the four markers onto the real field corners in the image below, then click the number on whichever one sits where the goal line meets the touchline nearest this field's (0,0) corner — that one turns green and becomes first in the output. The other three can be in any order; the calibration algorithm works that out itself. The goal and penalty area this camera should see are drawn dashed through the markers, as ssl-vision-processor will read them: if they don't sit on the real ones, the green marker is on the wrong corner. Changes apply when you let go of a marker; Save keeps them.",
     region: (
       camera: number,
       count: number,
@@ -80,17 +83,19 @@ export const geometry = {
       `Corners were picked at ${picked}, but this image is ${image}. Same aspect ratio, so they can be scaled to fit.`,
     rescale: (image: string): string => `Rescale corners to ${image}`,
     otherAspect: (picked: string, image: string): string =>
-      `Corners were picked at ${picked}, but this image is ${image} -- a different aspect ratio, so they can't be scaled. Re-pick them on this image.`,
+      `Corners were picked at ${picked}, but this image is ${image} — a different aspect ratio, so they can't be scaled. Re-pick them on this image.`,
     unknownResolution:
       "These corners were saved without the resolution they were picked at, so a camera resolution change can't be detected. Move any marker to record it.",
   },
 
   lockTitle: "Store the calibration this camera last sent",
   nothingToLock: "No calibration received from this camera yet",
+  nothingToLockDetail:
+    "Nothing to lock yet: this camera hasn't sent a calibration. It sends one once it has calibrated.",
   relock: "Re-lock latest live calibration",
   lock: "Lock current calibration",
   unlockTitle: "Unlock calibration?",
   unlockConfirm: "Unlock",
   confirmUnlock: (camera: number): string =>
-    `Unlock camera ${String(camera)}'s calibration? It stops being published now, and the camera recalibrates the next time its vision_processor restarts.`,
+    `Unlock camera ${String(camera)}'s calibration? It stops being published now, and the camera recalibrates the next time its ssl-vision-processor restarts.`,
 };

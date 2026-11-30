@@ -110,7 +110,7 @@ func TestResolvePathsRefusesAPathAsTheConfigFile(t *testing.T) {
 	}
 }
 
-// With -runCameras each camera's vision_processor runs in its own folder in
+// With -runCameras each camera's ssl-vision-processor runs in its own folder in
 // the state directory; snapshots still default to the shared image directory.
 func TestResolvePathsRunCameras(t *testing.T) {
 	t.Setenv("HOME", "/home/someone")

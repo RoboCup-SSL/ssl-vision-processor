@@ -8,7 +8,7 @@ import (
 )
 
 // Tracker is the group autorefs send TrackerWrapperPacket to. Only this host
-// listens on it; no vision_processor does, so it lives at the top level
+// listens on it; no ssl-vision-processor does, so it lives at the top level
 // rather than in defaults.network, and is never rendered into a camera's
 // config.yml. Unset keys take the league's standard group.
 type Tracker struct {

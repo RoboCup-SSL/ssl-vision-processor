@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/config"
 )
@@ -60,7 +64,7 @@ func TestBootstrapConfigLeavesExistingFileAlone(t *testing.T) {
 	}
 }
 
-// With -runCameras, a webcam works on the first run: camera 0 has a file to
+// With -runCameras, choosing a driver is enough on the first run: camera 0 has a file to
 // run with.
 func TestBootstrapConfigRunCamerasGivesCameraZeroAFile(t *testing.T) {
 	dir := t.TempDir()
@@ -136,8 +140,8 @@ func TestManPageListsEveryFlag(t *testing.T) {
 }
 
 func TestFormattedAddressUsesAnExplicitHostAsIs(t *testing.T) {
-	got := formattedAddress("192.168.1.50:8085")
-	want := "http://192.168.1.50:8085"
+	got := formattedAddress("192.168.1.50:8080")
+	want := "http://192.168.1.50:8080"
 
 	if got != want {
 		t.Errorf("formattedAddress = %q, want %q", got, want)
@@ -148,10 +152,10 @@ func TestFormattedAddressUsesAnExplicitHostAsIs(t *testing.T) {
 // (LAN IP if one's reachable, localhost otherwise) -- what's worth asserting
 // is that it always resolves to a well-formed URL on the right port.
 func TestFormattedAddressResolvesABindAllHostToAURL(t *testing.T) {
-	got := formattedAddress(":8085")
+	got := formattedAddress(":8080")
 
-	if !strings.HasPrefix(got, "http://") || !strings.HasSuffix(got, ":8085") {
-		t.Errorf("formattedAddress(%q) = %q, want an http://<host>:8085 URL", ":8085", got)
+	if !strings.HasPrefix(got, "http://") || !strings.HasSuffix(got, ":8080") {
+		t.Errorf("formattedAddress(%q) = %q, want an http://<host>:8080 URL", ":8080", got)
 	}
 }
 
@@ -161,5 +165,85 @@ func TestFormattedAddressFallsBackOnUnparseableInput(t *testing.T) {
 
 	if got != want {
 		t.Errorf("formattedAddress = %q, want %q", got, want)
+	}
+}
+
+// A taken port is the likeliest first-day failure (another copy, its system
+// service); the error has to say how to move.
+func TestListenUIExplainsATakenPort(t *testing.T) {
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+
+	ln, err := listenUI(taken.Addr().String())
+	if err == nil {
+		ln.Close()
+		t.Fatal("listenUI bound a port that's already taken")
+	}
+
+	for _, want := range []string{taken.Addr().String(), "-address", "/etc/default/ssl-vision-processor-gui"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("listenUI error = %q, want it to mention %q", err, want)
+		}
+	}
+}
+
+func TestListenUIBindsAFreePort(t *testing.T) {
+	ln, err := listenUI("127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listenUI: %v", err)
+	}
+	ln.Close()
+}
+
+// The README ships on its own (the tarball, the .deb's doc folder, -readme),
+// so a link to another file only works as a full URL.
+func TestReadmeLinksWorkOutsideTheRepo(t *testing.T) {
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, m := range regexp.MustCompile(`\]\(([^)\s]+)`).FindAllSubmatch(readme, -1) {
+		target := string(m[1])
+		if strings.HasPrefix(target, "#") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "http://") {
+			continue
+		}
+
+		t.Errorf("README.md links to %q, which doesn't exist beside the shipped README; use a full URL", target)
+	}
+}
+
+func TestEveryTickRunsAtOnceThenEachInterval(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	steps := make(chan struct{}, 10)
+	done := make(chan error, 1)
+
+	go func() { done <- everyTick(ctx, time.Millisecond, func() { steps <- struct{}{} }) }()
+
+	for range 3 {
+		select {
+		case <-steps:
+		case <-time.After(5 * time.Second):
+			t.Fatal("everyTick stopped stepping")
+		}
+	}
+
+	cancel()
+
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("everyTick returned %v, want context.Canceled", err)
+	}
+}
+
+func TestEveryTickDoesNothingOnceCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	ran := false
+	if err := everyTick(ctx, time.Hour, func() { ran = true }); !errors.Is(err, context.Canceled) || ran {
+		t.Errorf("everyTick on a cancelled context: err %v, ran %v", err, ran)
 	}
 }

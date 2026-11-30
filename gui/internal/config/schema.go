@@ -21,17 +21,17 @@ const (
 
 // When a change to a setting takes effect.
 const (
-	ApplyLive    = "live"    // vision_processor reloads it from config.yml within a second
-	ApplyRestart = "restart" // vision_processor reads it only at startup
+	ApplyLive    = "live"    // ssl-vision-processor reloads it from config.yml within a second
+	ApplyRestart = "restart" // ssl-vision-processor reads it only at startup
 	ApplyDerived = "derived" // the host writes it from the document; don't set it
 	ApplyHost    = "host"    // only the GUI host reads it
 )
 
-// Setting is one key of vision_processor's config.yml layout, as the
+// Setting is one key of ssl-vision-processor's config.yml layout, as the
 // defaults block and each camera's config hold it.
 type Setting struct {
 	Type string `json:"type" enum:"integer,number,boolean,string,rgb,whiteBalance,points"`
-	// Default is vision_processor's own fallback for an unset key, nil when
+	// Default is ssl-vision-processor's own fallback for an unset key, nil when
 	// there is none (derived) or it depends on other keys (camera.path).
 	Default any    `json:"default"`
 	Apply   string `json:"apply" enum:"live,restart,derived,host"`
@@ -58,8 +58,8 @@ type Range struct {
 type Driver struct {
 	ID string `json:"id"`
 	// SelectsBy is how the block picks a device: "id", an index in the SDK's
-	// camera list, or "path", a device or file path.
-	SelectsBy string `json:"selectsBy" enum:"id,path"`
+	// camera list, "path", a device or file path, or "none".
+	SelectsBy string `json:"selectsBy" enum:"id,path,none"`
 	// Serial is whether device can name the camera's serial number, ahead of
 	// the index.
 	Serial bool `json:"serial"`
@@ -68,7 +68,7 @@ type Driver struct {
 	WhiteBalanceProfiles bool `json:"whiteBalanceProfiles"`
 }
 
-// Schema describes everything a client needs to edit vision_processor
+// Schema describes everything a client needs to edit ssl-vision-processor
 // settings without reading the C++: served as GET /api/schema.
 type Schema struct {
 	// Settings by dotted config.yml path, e.g. "thresholds.blobs".
@@ -83,7 +83,7 @@ func bound(v float64) *float64 { return &v }
 func rangeOf(lo, hi, step float64) *Range { return &Range{Min: lo, Max: hi, Step: step} }
 
 // settings mirrors src/Resources.cpp and src/driver/cameradriver.cpp: every
-// key vision_processor reads, its fallback, and whether applyTunables
+// key ssl-vision-processor reads, its fallback, and whether applyTunables
 // reloads it. Keep it in step with them.
 var settings = map[string]Setting{
 	"cam_id":           {Type: TypeInteger, Apply: ApplyDerived},
@@ -145,10 +145,11 @@ var settings = map[string]Setting{
 	"debug.ground_truth":             {Type: TypeString, Default: "gt.yml", Apply: ApplyRestart},
 	"debug.wait_for_geometry":        {Type: TypeBoolean, Default: false, Apply: ApplyRestart},
 	"debug.debug_images":             {Type: TypeBoolean, Default: false, Apply: ApplyLive},
-	"debug.debug_stream_interval_ms": {Type: TypeInteger, Default: 0, Apply: ApplyLive, Unit: "ms", Minimum: bound(0)},
+	"debug.debug_stream_interval_ms": {Type: TypeInteger, Default: 0, Apply: ApplyLive, Unit: "ms", Minimum: bound(0), Range: rangeOf(0, 5000, 100)},
 }
 
 var drivers = []Driver{
+	{ID: DriverNone, SelectsBy: "none"},
 	{ID: "SPINNAKER", SelectsBy: "id", Serial: true, Gamma: true, WhiteBalanceProfiles: true},
 	{ID: "MVIMPACT", SelectsBy: "id"},
 	{ID: "DC1394", SelectsBy: "id", Gamma: true},

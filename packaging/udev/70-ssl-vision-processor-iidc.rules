@@ -1,0 +1,5 @@
+# Installed by ssl-vision-processor: FireWire cameras (IIDC, the DC1394 driver)
+# for the video group, as for V4L in 70-ssl-vision-processor-v4l.rules. The
+# units value is IIDC's specifier ID (0x00a02d) and version (0x00010x), as
+# in systemd's own rule.
+SUBSYSTEM=="firewire", ATTR{units}=="*0x00a02d:0x00010*", GROUP="video", MODE="0660"

@@ -44,7 +44,7 @@ func TestSnapshotKeepsTheLatestFramePerCameraAndAddress(t *testing.T) {
 	f.RecordDetection(detection(1, 10), vpA, t0)
 	f.RecordDetection(detection(1, 11), vpA, t0.Add(10*time.Millisecond))
 	f.RecordDetection(detection(0, 5), vpA, t0.Add(20*time.Millisecond))
-	// A second vision_processor claiming camera 1 is listed separately.
+	// A second ssl-vision-processor claiming camera 1 is listed separately.
 	f.RecordDetection(detection(1, 99), vpB, t0.Add(30*time.Millisecond))
 
 	s := f.Snapshot(t0.Add(40 * time.Millisecond))

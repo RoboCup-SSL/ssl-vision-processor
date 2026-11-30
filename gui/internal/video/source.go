@@ -118,6 +118,17 @@ func (s *source) configure(active bool, address string, ifaces []multicast.Inter
 	}
 }
 
+func (s *source) duplicates(now time.Time) []multicast.Duplicate {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.endpoint == nil {
+		return nil
+	}
+
+	return s.endpoint.Status(now).Duplicates
+}
+
 // reopen reopens a running socket, after a suspend.
 func (s *source) reopen() {
 	s.mu.Lock()
@@ -374,7 +385,7 @@ type Status struct {
 	Active    bool   `json:"active"`
 	Receiving bool   `json:"receiving"`
 	Packets   uint64 `json:"packets"`
-	// FPS is the rate frames arrive from vision_processor, over the last
+	// FPS is the rate frames arrive from ssl-vision-processor, over the last
 	// fpsWindow, whatever a viewer's mode shows. 0 when nothing arrives.
 	FPS    float64 `json:"fps"`
 	Source string  `json:"source,omitempty"`

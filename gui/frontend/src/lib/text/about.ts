@@ -4,7 +4,7 @@
 // `backticks` show as code.
 
 export const about = {
-  title: "About SSL Vision Processor",
+  title: "About SSL Vision Processor GUI",
   repo: "ssl-vision-processor",
   proto: "ssl-protocol-defs (protocol submodule)",
   detached: "detached",
@@ -39,7 +39,7 @@ export const about = {
     includeConfigNote:
       "The working copy, unsaved changes included: cameras, calibrations, colors and network addresses.",
     notIncluded:
-      "Not included: camera images, or vision_processor's own logs. Attach them separately if the issue needs them.",
+      "Not included: camera images, or ssl-vision-processor's own logs. Attach them separately if the issue needs them.",
     privacy:
       "Check it before posting it publicly: hostnames, IP addresses and file paths can identify your network.",
     gathering: "Gathering…",

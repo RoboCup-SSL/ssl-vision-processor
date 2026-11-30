@@ -54,11 +54,13 @@ export const checklist = {
         ? `Sending detections, ${steady(String(fps), 3)} fps`
         : "Sending detections",
     notHeard: "Nothing heard from this camera yet",
+    noCamera: "No driver selected: choose one on the Camera page",
     notCalibrated: "Not calibrated yet",
     calibratedNotLocked:
       "Calibrated, not locked: lock it so a restart doesn't recalibrate",
     locked: "Calibrated and locked",
     teamsProblem: "A team height alert is open.",
+    noHeights: "No robot heights set, and no game controller heard yet",
     firstRun: "Not saved yet: nothing is published until the first save",
     unsaved: (n: number): string =>
       `${String(n)} unsaved ${plural(n, "change")}`,
@@ -98,7 +100,7 @@ export const checklist = {
       title: "Vision processors running",
       why: "A vision processor reads one camera and sends its detections. The host only sees a camera once its processor is running.",
       doneWhen:
-        "Every camera below shows as sending. If one stays silent, check that its vision_processor is running and its camera is plugged in.",
+        "Every camera below shows as sending. If one stays silent, check that its ssl-vision-processor is running and its camera is plugged in.",
       doneWhenSupervised:
         "Every camera below shows as sending. This host starts them itself; if one stays silent, check its camera is plugged in and look at the Camera page.",
       action: "Open Camera",

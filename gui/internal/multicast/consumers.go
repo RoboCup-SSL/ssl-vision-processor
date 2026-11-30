@@ -10,7 +10,7 @@ import (
 )
 
 // VisionConsumer hands the geometry from every wrapper packet to absorb, each
-// detection frame to track, and each vision_processor announce to announce,
+// detection frame to track, and each ssl-vision-processor announce to announce,
 // each with its sender. The host's own looped-back packets are dropped. Only
 // packets carrying a detection frame or an announce count as heard: those come
 // from vision processors, and one without a camera only announces.

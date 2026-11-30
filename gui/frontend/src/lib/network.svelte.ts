@@ -1,12 +1,12 @@
 // The vision, game controller and autoref tracker addresses. Vision and game
 // controller live in vision.yml's defaults.network (the same block every
-// vision_processor reads from its generated config.yml); the tracker, which
+// ssl-vision-processor reads from its generated config.yml); the tracker, which
 // only the host listens to, in the top-level tracker block. Editing them goes
 // through config.doc like any other setting; the host reopens its sockets as
 // soon as the edit lands. Socket status arrives separately, once a second, on
 // the network.state topic.
 import { config } from "./config.svelte";
-import { topic } from "./wrapper-bus";
+import { onTopic } from "./bus.svelte";
 import { fallback } from "./schema.svelte";
 import { network as text } from "./text/network";
 import type { HostInterface, NetworkState, SocketStatus } from "./apiTypes";
@@ -38,16 +38,15 @@ export const network = $state<{ state: NetworkState | null }>({
 
 $effect.root(() => {
   $effect(() => {
-    return topic<NetworkState>("network.state").subscribe((state) => {
-      if (state) network.state = state;
+    return onTopic("network.state", (state) => {
+      network.state = state;
     });
   });
 });
 
 function block(): Record<string, unknown> | undefined {
   return config.doc?.defaults?.["network"] as
-    | Record<string, unknown>
-    | undefined;
+    Record<string, unknown> | undefined;
 }
 
 // The shared network block with fallbacks applied.

@@ -14,7 +14,7 @@ import (
 const defaultMinReferenceForce = 0.05
 
 // colorReferenceDefaults mirrors src/Resources.cpp's applyTunables fallbacks
-// -- what vision_processor itself uses for a color left unset.
+// -- what ssl-vision-processor itself uses for a color left unset.
 var colorReferenceDefaults = map[string]RGB{
 	"orange": {192, 128, 64},
 	"field":  {128, 128, 128},
@@ -31,7 +31,7 @@ type RGB struct {
 	B int
 }
 
-// ColorConfig is a camera's effective color: block, with vision_processor's
+// ColorConfig is a camera's effective color: block, with ssl-vision-processor's
 // own fallbacks filled in for anything unset. MinReferenceForce has no
 // protocol equivalent: it's a GUI-only floor on ReferenceForce, stored as
 // min_reference_force in the color block (yaml-cpp ignores unknown keys).
@@ -48,7 +48,7 @@ type ColorConfig struct {
 }
 
 // colorBlock is the YAML shape of a color: block. Scalars are pointers so a
-// missing key falls back to vision_processor's default rather than Go's zero
+// missing key falls back to ssl-vision-processor's default rather than Go's zero
 // value, which would silently disagree with what the instance runs.
 type colorBlock struct {
 	ReferenceForce    *float64 `yaml:"reference_force"`

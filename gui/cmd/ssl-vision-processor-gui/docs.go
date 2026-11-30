@@ -15,9 +15,10 @@ import (
 	"github.com/swaggest/jsonschema-go"
 )
 
-// specVersion is the API's version in the spec. Fields and endpoints may be
-// added freely; changing or removing one means /api/v2.
-const specVersion = "1.0.0"
+// specVersion is the API's version in the spec. Below 1.0 names may still
+// change; from 1.0, fields and endpoints may be added freely, and changing or
+// removing one means /api/v2.
+const specVersion = "0.1.0"
 
 const specIntro = `The GUI host's control API: the shared vision.yml document, its state, and what the host's
 sockets hear. Every error is JSON, ` + "`{\"error\": code, \"message\": text, \"issues\": [...]}`" + `; clients branch on
@@ -30,13 +31,6 @@ sockets hear. Every error is JSON, ` + "`{\"error\": code, \"message\": text, \"
 once. A message the host can't act on is answered with an error and the connection stays open. Each topic's data
 is the body of a REST endpoint documented here:
 
-| Topic | Same as |
-| --- | --- |
-| ` + "`config.state`" + ` | ` + "`state`" + ` in GET /api/config |
-| ` + "`network.state`" + ` | GET /api/network |
-| ` + "`alerts.state`" + ` | GET /api/alerts |
-| ` + "`processes.state`" + ` | GET /api/processes |
-| ` + "`wrapper_packet.out`" + ` | GET /api/geometry |
 `
 
 // openapiSpec is the host's OpenAPI spec as JSON. It depends only on the
@@ -52,7 +46,7 @@ func openapiSpec() ([]byte, error) {
 
 // newAPI is the host's typed route registry and spec.
 func newAPI(mux *http.ServeMux) *api.API {
-	a := api.New(mux, api.Info{Title: "vision_processor GUI host", Version: specVersion, Description: specIntro},
+	a := api.New(mux, api.Info{Title: "SSL Vision Processor GUI", Version: specVersion, Description: specIntro + api.TopicTable(registeredTopics), Tags: specTags},
 		func(w http.ResponseWriter, err error) { respondConfigErr(w, err, "handling request") })
 
 	a.SchemaFor(reflect.TypeFor[config.Settings](), settingsSchema())
@@ -98,12 +92,12 @@ func newAPI(mux *http.ServeMux) *api.API {
 }
 
 // settingsSchema is config.CurrentSchema() as JSON Schema: one object per
-// config.yml block, one property per key, with vision_processor's fallback,
+// config.yml block, one property per key, with ssl-vision-processor's fallback,
 // bounds, and when a change takes effect.
 func settingsSchema() jsonschema.Schema {
 	applies := map[string]string{
 		config.ApplyLive:    "Reloaded live, within a second.",
-		config.ApplyRestart: "Takes effect when vision_processor restarts.",
+		config.ApplyRestart: "Takes effect when ssl-vision-processor restarts.",
 		config.ApplyDerived: "Written by the host from the document; don't set it.",
 		config.ApplyHost:    "Read only by the GUI host.",
 	}
@@ -178,7 +172,7 @@ func settingsSchema() jsonschema.Schema {
 
 	return mustSchema(map[string]any{
 		"type":        "object",
-		"description": "vision_processor's config.yml layout, as GET /api/schema describes it. A key it doesn't read is kept but raises an unknown_setting warning.",
+		"description": "ssl-vision-processor's config.yml layout, as GET /api/schema describes it. A key it doesn't read is kept but raises an unknown_setting warning.",
 		"properties":  top,
 	})
 }

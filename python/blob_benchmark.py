@@ -99,7 +99,7 @@ if __name__ == '__main__':
 
         for video, _ in zip(dataset.images(), range(args.scenes_per_field if args.scenes_per_field else 1000000)):
             print(f"Processing {video}")
-            run_binary(args.binary, recorder, dataset, video, stdoutconsumer=stdoutprocessor)  # , ground_truth=video.with_suffix('.vision_processor.json')
+            run_binary(args.binary, recorder, dataset, video, stdoutconsumer=stdoutprocessor)  # , ground_truth=video.with_suffix('.ssl-vision-processor.json')
 
     threaded_field_iter(args.data_folder, consumer, field_filter=args.field)  #, workers=1
 

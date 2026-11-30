@@ -5,17 +5,17 @@ import { plural } from "./common";
 export const layout = {
   heading: "Camera Layout",
   intro:
-    "Each vision_processor covers one region of the field. Its camera ID and the camera count decide which region, and so the corners its calibration fits to. One host can run any number of cameras.",
+    "Each ssl-vision-processor covers one region of the field. Its camera ID and the camera count decide which region, and so the corners its calibration fits to. One host can run any number of cameras.",
 
   cameraCount: [
-    "vision_processor's geometry.camera_amount. The field is halved along its longer side for each doubling.",
+    "ssl-vision-processor's geometry.camera_amount. The field is halved along its longer side for each doubling.",
   ],
   field: {
     label: "Field",
     full: "Full field",
     half: "Half field",
     notes: [
-      "A half field is entered as the full field it's half of, with each camera covering one region of it; vision_processor only sees the regions.",
+      "A half field is entered as the full field it's half of, with each camera covering one region of it; ssl-vision-processor only sees the regions.",
       "Set by the setup wizard too.",
     ],
   },
@@ -33,7 +33,7 @@ export const layout = {
     "Click a region to select it; it plays live. The view is saved in this browser only.",
 
   conflict:
-    "Several vision_processors send this camera ID. Each must have its own; check their cam_id.",
+    "Several ssl-vision-processors send this camera ID. Each must have its own; check their cam_id.",
   cameraPicker: ["Picking a camera that covers another region swaps the two."],
   videoOrientation: [
     "Turns this camera's video to match the field, for a camera mounted at an angle. Only the GUI uses it.",
@@ -44,7 +44,7 @@ export const layout = {
   unplaced: {
     title: "Heard but not placed",
     intro:
-      "These vision_processors send detections with a camera ID that no camera here has.",
+      "These ssl-vision-processors send detections with a camera ID that no camera here has.",
     outside: (count: number): string =>
       `Outside the ${String(count)}-camera layout; its cam_id is wrong or the count is too low.`,
   },
@@ -70,9 +70,9 @@ export const layout = {
     seedStale:
       "Its line corners are kept but marked for re-picking: they were picked for the old region.",
     calibrationRemoved:
-      "Its locked calibration is removed. It recalibrates when its vision_processor restarts.",
+      "Its locked calibration is removed. It recalibrates when its ssl-vision-processor restarts.",
     remote: "Remote: set its cam_id by hand.",
     restart:
-      "vision_processor reads its camera ID and count only at startup. Restart the affected ones after saving.",
+      "ssl-vision-processor reads its camera ID and count only at startup. Restart the affected ones after saving.",
   },
 };

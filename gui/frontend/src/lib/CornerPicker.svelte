@@ -4,14 +4,18 @@
   const text = geometry.cornerPicker;
   import SettingsCard from "./SettingsCard.svelte";
   import { Button, P } from "flowbite-svelte";
+  import { api, apiPath, unwrap } from "./api";
   import { untrack } from "svelte";
   import { config, cameraDoc } from "./config.svelte";
   import { cameraCount, regionLabel, slotSlice } from "./cameraLayout";
   import {
-    aroundFirst,
+    clampToImage,
     clockwiseFromFirst,
     goalMarkings,
     homography,
+    initialCorners,
+    rescaleCorners,
+    resolutionStatus as compareResolution,
     rotateTo,
     type Point,
   } from "./corners";
@@ -37,6 +41,9 @@
   const view = "geomcalib_input"; // GeomModel.cpp's calibration input snapshot
 
   let cacheBuster = $state(Date.now());
+  // Whether the host lists the frame, so a missing one shows a message rather
+  // than a broken image and a 404. Unknown until the first listing.
+  let hasFrame = $state<boolean | null>(null);
   let imageWidth = $state(0);
   let imageHeight = $state(0);
 
@@ -81,29 +88,9 @@
       lastCommitted = json;
       originIndex = 0;
 
-      const saved = (seed?.lineCorners ?? []).map(([x, y]) => ({ x, y }));
-      if (saved.length === 4 && fitsImage(saved)) {
-        corners = aroundFirst(saved);
-
-        return;
-      }
-
-      const marginX = imageWidth * 0.15;
-      const marginY = imageHeight * 0.15;
-      corners = [
-        { x: marginX, y: marginY },
-        { x: imageWidth - marginX, y: marginY },
-        { x: imageWidth - marginX, y: imageHeight - marginY },
-        { x: marginX, y: imageHeight - marginY },
-      ];
+      corners = initialCorners(seed?.lineCorners, imageWidth, imageHeight);
     });
   });
-
-  function fitsImage(points: Point[]): boolean {
-    return points.every(
-      (p) => p.x >= 0 && p.x <= imageWidth && p.y >= 0 && p.y <= imageHeight,
-    );
-  }
 
   // Writes the markers to the document, origin first, with the resolution
   // they were placed against.
@@ -151,10 +138,7 @@
     if (draggingIndex === null) return;
 
     const p = toImagePoint(event.clientX, event.clientY);
-    corners[draggingIndex] = {
-      x: Math.round(Math.max(0, Math.min(imageWidth, p.x))),
-      y: Math.round(Math.max(0, Math.min(imageHeight, p.y))),
-    };
+    corners[draggingIndex] = clampToImage(p, imageWidth, imageHeight);
   }
 
   function endDrag(): void {
@@ -169,9 +153,19 @@
     commit();
   }
 
-  function refreshFrame(): void {
+  async function refreshFrame(): Promise<void> {
+    try {
+      const all = await unwrap(api.GET("/api/snapshots"));
+      hasFrame = all.some((s) => s.cameraId === cameraId && s.view === view);
+    } catch {
+      hasFrame = false;
+    }
     cacheBuster = Date.now();
   }
+
+  $effect(() => {
+    void untrack(refreshFrame);
+  });
 
   // The chosen origin corner first, the other three following it around the
   // quadrilateral. Any order of those three is correct per the note above,
@@ -200,7 +194,7 @@
       : undefined,
   );
   // The goals and penalty areas of this camera's region, drawn through the
-  // corners as vision_processor will match them: the first to the region's
+  // corners as ssl-vision-processor will match them: the first to the region's
   // (minX, minY) corner, the rest clockwise. If they don't land on the real
   // ones, the wrong corner is marked first.
   let markings = $derived.by(() => {
@@ -232,11 +226,7 @@
       return "ok";
     }
 
-    const [w, h] = seed.resolution;
-    if (w === 0 || h === 0) return "unknown";
-    if (w === imageWidth && h === imageHeight) return "ok";
-
-    return w * imageHeight === h * imageWidth ? "rescalable" : "aspect";
+    return compareResolution(seed.resolution, imageWidth, imageHeight);
   });
 
   // Same aspect ratio, so the saved corners map onto the new image by a
@@ -244,11 +234,7 @@
   function rescaleSeed(): void {
     if (!seed) return;
 
-    const factor = imageWidth / seed.resolution[0];
-    corners = seed.lineCorners.map(([x, y]) => ({
-      x: Math.round(x * factor),
-      y: Math.round(y * factor),
-    }));
+    corners = rescaleCorners(seed.lineCorners, seed.resolution, imageWidth);
     originIndex = 0;
     commit();
   }
@@ -305,10 +291,17 @@
     size="sm"
     color="alternative"
     class="self-start"
-    onclick={refreshFrame}>Refresh frame</Button
+    onclick={() => void refreshFrame()}>{text.refresh}</Button
   >
 
+  {#if hasFrame === false}
+    <P size="sm" class="mt-2 text-gray-600 dark:text-gray-400"
+      >{text.noFrame(cameraId)}</P
+    >
+  {/if}
+
   <div
+    hidden={!hasFrame}
     class="overlay-container"
     role="application"
     aria-label="Calibration corner picker"
@@ -316,13 +309,15 @@
     onpointerup={endDrag}
     onpointercancel={endDrag}
   >
-    <img
-      src={`/api/snapshot/${String(cameraId)}/${view}?t=${String(cacheBuster)}`}
-      alt={`cam ${String(cameraId)} calibration input`}
-      onload={(e: Event) => {
-        handleImageLoad(e.currentTarget as HTMLImageElement);
-      }}
-    />
+    {#if hasFrame}
+      <img
+        src={`${apiPath("/api/snapshots/{id}/{view}", { id: cameraId, view })}?t=${String(cacheBuster)}`}
+        alt={`cam ${String(cameraId)} calibration input`}
+        onload={(e: Event) => {
+          handleImageLoad(e.currentTarget as HTMLImageElement);
+        }}
+      />
+    {/if}
 
     {#if imageWidth > 0}
       <svg
@@ -383,7 +378,9 @@
     {/if}
   </div>
 
-  <pre>{yamlSnippet}</pre>
+  {#if hasFrame}
+    <pre>{yamlSnippet}</pre>
+  {/if}
 </SettingsCard>
 
 <style>

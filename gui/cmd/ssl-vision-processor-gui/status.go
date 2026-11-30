@@ -17,7 +17,7 @@ import (
 
 // StatusSource is the live host state the API serves beside the store's:
 // what the sockets hear, the alerts derived from it all, the latest
-// detections and tracked frames, and the vision_processors announcing.
+// detections and tracked frames, and the ssl-vision-processors announcing.
 type StatusSource interface {
 	Network() NetworkState
 	Alerts() []alerts.Alert
@@ -53,7 +53,7 @@ type hostStatus struct {
 	match     *referee.Match
 	live      *livefield.Feed
 	instances *discovery.Registry
-	// procs is nil unless the host runs the vision_processors.
+	// procs is nil unless the host runs the ssl-vision-processors.
 	procs *supervisor.Supervisor
 }
 
@@ -95,6 +95,8 @@ func (h *hostStatus) Alerts() []alerts.Alert {
 		Referee:           n.Referee,
 		Loopback:          n.Loopback,
 		LoopbackMulticast: n.LoopbackMulticast,
+		Networked:         multicast.Networked(n.Interfaces),
+		VideoDuplicates:   h.sockets.video.Duplicates(time.Now()),
 		Processes:         h.procs.Statuses(),
 	})
 }

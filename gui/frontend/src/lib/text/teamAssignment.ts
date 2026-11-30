@@ -5,7 +5,7 @@ export const teamAssignment = {
   teams: {
     title: "Teams",
     notApplied:
-      "Shown here only for now: vision_processor still takes the team names from the game controller and looks their heights up in its height table.",
+      "Shown here only for now: ssl-vision-processor still takes the team names from the game controller and looks their heights up in its height table.",
     yellow: "Yellow",
     blue: "Blue",
     fromGameController: "Derive from game controller",
@@ -23,14 +23,14 @@ export const teamAssignment = {
     noName: "(no name)",
     height: (mm: number): string => `${String(mm)} mm`,
     notInTable: "not in the height table",
-    // Why a team would get vision_processor's default height.
+    // Why a team would get ssl-vision-processor's default height.
     issue: {
       notInTable:
-        "Not in the height table, so vision_processor uses a default height. Turn off Derive and enter a custom height, then Save.",
+        "Not in the height table, so ssl-vision-processor uses a default height. Turn off Derive and enter a custom height, then Save.",
       customMissing:
         "Custom height not entered, so the default height applies. Enter it, then Save.",
       noHeight:
-        "No game controller team and no height set, so vision_processor uses a default height. Turn off Derive and enter a custom height, then Save.",
+        "No game controller team and no height set, so ssl-vision-processor uses a default height. Turn off Derive and enter a custom height, then Save.",
       unsaved: "Not saved yet. Save to write it to disk.",
     },
     table: (file: string, fallback: number, max: number): string =>

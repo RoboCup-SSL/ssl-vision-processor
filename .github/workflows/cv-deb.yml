@@ -1,0 +1,62 @@
+name: CV package
+
+# ssl-vision-processor's .deb, for each Ubuntu LTS. Its own workflow, so it runs
+# only when what goes into the package changes: each run builds three Docker
+# images from scratch, ssl-vision-processor three times, and checks each package
+# under systemd. The release workflow builds and checks them again for a tag.
+on:
+  push:
+    branches: [master, v2.0-alpha]
+    paths: &paths
+      - .github/workflows/cv-deb.yml
+      # What build-in-container.sh compiles.
+      - CMakeLists.txt
+      - cmake/**
+      - kernel/**
+      - src/**
+      - tools/**
+      - proto
+      # What nfpm.yaml installs from outside packaging/.
+      - packaging/**
+      - robot-heights.yml
+      - README.md
+      - camera_ids.png
+      - line_corners.png
+      - config/legacy/**
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cv-deb:
+    name: Debian package (Ubuntu ${{ matrix.release }})
+    # Each release's package is built in a stock container of that release, so
+    # it links against that release's libraries, then installed and checked in
+    # another, running systemd (packaging/README.md).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ["24.04", "26.04"]
+    steps:
+      # The package version counts commits, which needs the history.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      # For nfpm, pinned in packaging/go.mod. Not nix: this build is the
+      # distribution's, not nix's.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packaging/go.mod
+          cache-dependency-path: packaging/go.sum
+
+      - name: Build
+        run: packaging/build-deb.sh "${{ matrix.release }}"
+
+      - name: Install and check the services
+        run: packaging/deb-check-container.sh "${{ matrix.release }}"

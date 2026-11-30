@@ -1,5 +1,5 @@
 // Package livefield keeps what the Live Field page draws: the latest
-// detection frame from each vision_processor and the latest tracked frame
+// detection frame from each ssl-vision-processor and the latest tracked frame
 // from each autoref, with when the host received them and how often they
 // arrive. Frames are kept as received and encoded as canonical protojson
 // only when a snapshot asks for them, once per new frame.

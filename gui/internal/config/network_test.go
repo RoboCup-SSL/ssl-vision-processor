@@ -15,7 +15,7 @@ func TestNetworkFallsBackToVisionProcessorDefaults(t *testing.T) {
 	}
 
 	if n.VisionAddress() != "224.5.23.2:10006" || n.GCAddress() != "224.5.23.1:10003" {
-		t.Fatalf("addresses = %s / %s, want the vision_processor defaults", n.VisionAddress(), n.GCAddress())
+		t.Fatalf("addresses = %s / %s, want the ssl-vision-processor defaults", n.VisionAddress(), n.GCAddress())
 	}
 }
 

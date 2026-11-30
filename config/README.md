@@ -11,8 +11,8 @@ accident.
 | File | What it is |
 | --- | --- |
 | `vision.yml` | The unified config the GUI host owns: field, shared and per-camera settings, locked calibrations. Start here. |
-| `legacy/config.yml` | vision_processor's own config, with every setting and its default documented. The GUI generates one of these per local camera from `vision.yml`. |
-| `legacy/config-minimal.yml` | The smallest vision_processor config: just what has no usable default. |
+| `legacy/config.yml` | ssl-vision-processor's own config, with every setting and its default documented. The GUI generates one of these per local camera from `vision.yml`. |
+| `legacy/config-minimal.yml` | The smallest ssl-vision-processor config: just what has no usable default. |
 | `legacy/geometry-divA.yml` | Division A field (12 x 9 m). Embedded as the GUI's Division A preset. |
 | `legacy/geometry-divB.yml` | Division B field (9 x 6 m). Embedded as the GUI's Division B preset. |
 
@@ -23,11 +23,11 @@ cp config/vision.yml vision.yml
 cd gui && make run
 ```
 
-For a vision_processor run by hand, without the GUI:
+For an ssl-vision-processor run by hand, without the GUI:
 
 ```sh
 cp config/legacy/config.yml config.yml
-./build/vision_processor config.yml
+./build/ssl-vision-processor config.yml
 ```
 
 ## Read-only

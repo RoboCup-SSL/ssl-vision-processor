@@ -63,12 +63,12 @@ layout:
 
 # A match setup with a game controller, rather than lab use. Changes how the
 # GUI keeps robot height choices and how loudly it reports missing setup;
-# vision_processor doesn't read it.
+# ssl-vision-processor doesn't read it.
 # competition_field: true
 
 # Robot height choices. A team or color without one uses bot_heights_file,
 # looked up by the game controller's team name. Shown in the GUI only for
-# now; vision_processor still uses the game controller and the table.
+# now; ssl-vision-processor still uses the game controller and the table.
 # teams:
 #   # On a competition field: by the game controller's team name, so each
 #   # follows its team if the colors are switched.
@@ -80,7 +80,7 @@ layout:
 #     yellow: { height: 150 }
 #     blue: { name: ER-Force }
 
-# Settings every camera shares, in vision_processor's own config.yml layout
+# Settings every camera shares, in ssl-vision-processor's own config.yml layout
 # (see legacy/config.yml for every key and its default). A camera's own
 # `config` below overrides these key by key.
 defaults:
@@ -118,10 +118,10 @@ defaults:
 # host running four cameras appears four times.
 cameras:
   - camera_id: 0
-    # The machine running this camera's vision_processor.
+    # The machine running this camera's ssl-vision-processor.
     instance: lab-pc
-    # A config.yml on this host the GUI regenerates from this file, for a
-    # vision_processor on the same machine. Omit for a remote one. Use a
+    # A config.yml on this host the GUI regenerates from this file, for an
+    # ssl-vision-processor on the same machine. Omit for a remote one. Use a
     # git-ignored name such as config-local.yml.
     config_path: config-local.yml
     # This camera's overrides of `defaults`, same layout.
@@ -149,7 +149,7 @@ cameras:
     # display: { rotate: 0, mirror: false }
 
 # The group autorefs send their tracker output to (TrackerWrapperPacket). Only
-# the GUI host listens, for the Live Field page; vision_processor doesn't read
+# the GUI host listens, for the Live Field page; ssl-vision-processor doesn't read
 # it. Unset keys take the standard group.
 # tracker:
 #   ip: 224.5.23.2

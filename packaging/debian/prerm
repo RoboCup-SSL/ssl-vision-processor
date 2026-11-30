@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Every camera's service. An upgrade doesn't stop them: the new postinst
+# restarts the running ones.
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	for id in 0 1 2 3 4 5 6 7; do
+		if systemctl --quiet is-active ssl-vision-processor@$id.service; then
+			deb-systemd-invoke stop ssl-vision-processor@$id.service >/dev/null || true
+		fi
+	done
+fi
+
+exit 0

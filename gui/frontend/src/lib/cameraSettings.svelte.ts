@@ -1,17 +1,20 @@
-// A camera's camera: block (vision_processor's src/driver/cameradriver.cpp),
+// A camera's camera: block (ssl-vision-processor's src/driver/cameradriver.cpp),
 // as the Camera Settings tab edits it. Values shown are effective ones: the
 // C++ fallbacks (from the host's schema), then vision.yml's defaults.camera, then the camera's own
 // config.camera. Edits go into the camera's own block, like the color panel:
 // a key is written when it differs from what the camera would inherit, and
 // removed when it's set back.
 //
-// vision_processor reads camera: only at startup, so nothing here takes
+// ssl-vision-processor reads camera: only at startup, so nothing here takes
 // effect until it restarts.
+import { api, unwrap } from "./api";
 import { config, cameraDoc } from "./config.svelte";
 import { fallback, schema } from "./schema.svelte";
 import type { VideoDevice } from "./apiTypes";
 
-export type Driver = "SPINNAKER" | "MVIMPACT" | "DC1394" | "OPENCV";
+// DUMMY is "no camera chosen", what a new config starts with.
+export type Driver = "DUMMY" | CameraDriver;
+export type CameraDriver = "SPINNAKER" | "MVIMPACT" | "DC1394" | "OPENCV";
 
 export type WhiteBalance = "OUTDOOR" | "INDOOR" | { red: number; blue: number };
 
@@ -37,7 +40,7 @@ export type CameraKey = keyof CameraSettings;
 export interface DriverInfo {
   label: string;
   // Selected by index in the SDK's camera list, or (OpenCV) by path.
-  selectsBy: "id" | "path";
+  selectsBy: "id" | "path" | "none";
   // Also selected by serial number, in device.
   serial: boolean;
   gamma: boolean;
@@ -46,6 +49,7 @@ export interface DriverInfo {
 }
 
 const DRIVER_LABELS: Record<Driver, string> = {
+  DUMMY: "No camera selected",
   SPINNAKER: "Spinnaker (FLIR)",
   MVIMPACT: "mvIMPACT (Bluefox3)",
   DC1394: "DC1394 (IIDC FireWire)",
@@ -79,7 +83,7 @@ const FALLBACK_KEYS = [
   "white_balance",
 ] as const;
 
-// vision_processor's fallbacks for keys the block leaves out.
+// ssl-vision-processor's fallbacks for keys the block leaves out.
 function cppDefaults(): CameraSettings {
   return Object.fromEntries(
     FALLBACK_KEYS.map((key) => [key, fallback(`camera.${key}`)]),
@@ -160,14 +164,12 @@ function writeBlock(cameraId: number, block: Block): void {
   }
 }
 
-// A capture device on the host, from GET /api/camera/devices.
+// A capture device on the host, from GET /api/capture-devices.
 export type { VideoDevice } from "./apiTypes";
 
 export async function loadVideoDevices(): Promise<VideoDevice[]> {
   try {
-    const response = await fetch("/api/camera/devices");
-
-    return response.ok ? ((await response.json()) as VideoDevice[]) : [];
+    return await unwrap(api.GET("/api/capture-devices"));
   } catch {
     return [];
   }

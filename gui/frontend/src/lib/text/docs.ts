@@ -17,7 +17,7 @@ export const RESOLUTION_DOCS = {
   "config-render-failed": {
     title: "A camera's config.yml can't be written",
     cause:
-      "The host regenerates each local camera's config.yml from vision.yml on every change. Writing it failed, so that vision_processor keeps its old settings.",
+      "The host regenerates each local camera's config.yml from vision.yml on every change. Writing it failed, so that ssl-vision-processor keeps its old settings.",
     steps: [
       "Read the error on the alert: usually a missing directory or a permission problem.",
       "Check the camera's config_path in vision.yml points somewhere this host can write.",
@@ -25,13 +25,13 @@ export const RESOLUTION_DOCS = {
     ],
   },
   "camera-id-conflict": {
-    title: "Two vision_processors send the same camera ID",
+    title: "Two ssl-vision-processors send the same camera ID",
     cause:
-      "Each vision_processor must have its own cam_id. Two with the same one overwrite each other's detections and fight over one calibration.",
+      "Each ssl-vision-processor must have its own cam_id. Two with the same one overwrite each other's detections and fight over one calibration.",
     steps: [
       "Open Layout and note the addresses listed for this camera ID.",
       "On one of those machines, change cam_id in its config.yml to the free region it actually covers.",
-      "Restart that vision_processor. The conflict clears within a few seconds.",
+      "Restart that ssl-vision-processor. The conflict clears within a few seconds.",
     ],
   },
   "socket-problem": {
@@ -47,9 +47,9 @@ export const RESOLUTION_DOCS = {
   "vision-silent": {
     title: "No detections heard",
     cause:
-      "No vision_processor detection packets arrived on the vision address. Either nothing is running, or the address, port, or network differs.",
+      "No ssl-vision-processor detection packets arrived on the vision address. Either nothing is running, or the address, port, or network differs.",
     steps: [
-      "Check at least one vision_processor is running.",
+      "Check at least one ssl-vision-processor is running.",
       "On the Network page, check the vision address and port match its config.yml (defaults.network in vision.yml).",
       "Check both machines are on the same network and the switch passes multicast.",
     ],
@@ -66,18 +66,18 @@ export const RESOLUTION_DOCS = {
   "sender-conflict-calibration": {
     title: "A camera's calibration comes from several senders",
     cause:
-      "Each camera's calibration should come from its own vision_processor only. Another GUI host, a test, or a second vision_processor with the same cam_id is also sending one, and whichever arrived last is what every vision_processor for that camera uses instead of calibrating.",
+      "Each camera's calibration should come from its own ssl-vision-processor only. Another GUI host, a test, or a second ssl-vision-processor with the same cam_id is also sending one, and whichever arrived last is what every ssl-vision-processor for that camera uses instead of calibrating.",
     steps: [
       "Read the senders on the alert: address, port, and hostname. The host's log has the same, under 'several senders claim the same thing'.",
-      "A sender on port 10006 is a vision_processor; any other port is usually another GUI host or a tool.",
+      "A sender on port 10006 is an ssl-vision-processor; any other port is usually another GUI host or a tool.",
       "Stop the one that shouldn't be there, or move it to its own vision address and port.",
-      "Then unlock this camera's calibration on the Geometry page and restart its vision_processor so it calibrates again.",
+      "Then unlock this camera's calibration on the Geometry page and restart its ssl-vision-processor so it calibrates again.",
     ],
   },
   "sender-conflict-geometry": {
     title: "Another host is publishing field geometry",
     cause:
-      "This GUI host publishes the field and every camera's calibration once a second. Another host doing the same on this vision address makes vision_processors switch between the two.",
+      "This GUI host publishes the field and every camera's calibration once a second. Another host doing the same on this vision address makes ssl-vision-processors switch between the two.",
     steps: [
       "Read the sender on the alert: address, port, and hostname. 'this machine' means another program here, such as a second GUI host, a test, or geom_publisher.py.",
       "Stop it, or move one of the two to its own vision address and port on the Network page.",
@@ -92,33 +92,64 @@ export const RESOLUTION_DOCS = {
       "Stop the game controller that shouldn't run, or move it to another address and port.",
     ],
   },
+  "duplicate-packets": {
+    title: "The same packets arrive on several interfaces",
+    cause:
+      "One sender's multicast reaches this machine through more than one network interface: two interfaces on one network, or a switch or cable joining two networks that should be separate. Each packet is then heard more than once, which wastes bandwidth and CPU.",
+    steps: [
+      "Open the Network page and turn off automatic host interfaces.",
+      "Leave on only the interface on the field network. Camera (PoE) interfaces don't need to be used.",
+      "If the networks should be separate, check the cabling and the switch's VLANs.",
+    ],
+  },
   "sender-conflict-video": {
     title: "A camera's video comes from several senders",
     cause:
-      "Two vision_processors stream to the same address, usually because they share a cam_id or stream settings. The video interleaves both and breaks up.",
+      "Two ssl-vision-processors stream to the same address, usually because they share a cam_id or stream settings. The video interleaves both and breaks up.",
     steps: [
       "Read the senders on the alert: address, port, and hostname.",
-      "Give each vision_processor its own cam_id, or change one's stream settings.",
+      "Give each ssl-vision-processor its own cam_id, or change one's stream settings.",
     ],
   },
   "team-height-missing": {
     title: "A team would get a default robot height",
     cause:
-      "vision_processor looks each team up in its height table by its exact game controller name. A team that isn't listed keeps that color's previous height: the table's mean before any known team has played, otherwise the last known team's, which after a color switch is the other team's. Robots are then placed at the wrong height, which shifts them on the field.",
+      "ssl-vision-processor looks each team up in its height table by its exact game controller name. A team that isn't listed keeps that color's previous height: the table's mean before any known team has played, otherwise the last known team's, which after a color switch is the other team's. Robots are then placed at the wrong height, which shifts them on the field.",
     steps: [
       "Open the Teams page and find the team in its list.",
       "Turn off Derive from game controller, then pick the table entry that matches the team, or Custom and enter its robot height in mm.",
       "Save. The override is kept by team name, so it follows the team if the colors are switched.",
-      "Until vision_processor reads these overrides, also add the team to the height table (bot_heights_file, robot-heights.yml by default) under its exact game controller name, and restart the vision_processors.",
+      "Until ssl-vision-processor reads these overrides, also add the team to the height table (bot_heights_file, robot-heights.yml by default) under its exact game controller name, and restart the ssl-vision-processors.",
     ],
   },
   "device-conflict": {
     title: "Two cameras would open one device",
     cause:
-      "The host runs every camera's vision_processor itself (-runCameras), and two cameras name the same capture device: the same driver and device, or two names for one /dev/video node. Only the lower camera ID is started; the other waits, so they don't fight over the camera.",
+      "The host runs every camera's ssl-vision-processor itself (-runCameras), and two cameras name the same capture device: the same driver and device, or two names for one /dev/video node. Only the lower camera ID is started; the other waits, so they don't fight over the camera.",
     steps: [
       "Open the camera on the Camera page and choose its own device under camera, or remove the camera if it's a leftover.",
       "It starts by itself as soon as its device is free. Nothing needs restarting.",
+    ],
+  },
+  "camera-not-selected": {
+    title: "No camera driver selected",
+    cause:
+      "A new configuration doesn't guess which camera you have (driver DUMMY). ssl-vision-processor exits with that driver, so a host that runs the cameras (-runCameras) waits for you to choose one.",
+    steps: [
+      "Open the Camera page and choose the driver: OPENCV for a webcam, SPINNAKER for FLIR, MVIMPACT for Bluefox3, DC1394 for FireWire.",
+      "Choose the device too if there's more than one.",
+      "With -runCameras it starts by itself. Otherwise restart that camera's ssl-vision-processor.",
+    ],
+  },
+  "process-crashing": {
+    title: "A camera's ssl-vision-processor keeps exiting",
+    cause:
+      "The host runs every camera's ssl-vision-processor itself (-runCameras) and restarts one that exits, waiting longer each time. This one has failed several times in a row, usually because it can't open its camera: the wrong driver, a device that's missing or busy, or a driver the build doesn't include.",
+    steps: [
+      "Read its last output, here and in full at the bottom of the Camera page. It usually names the problem.",
+      "Check the camera's driver and device on the Camera page. A webcam needs OPENCV and a /dev/video path; SPINNAKER, what a file without a driver means, is for FLIR cameras only.",
+      "Check nothing else has the camera open (another ssl-vision-processor, a video call, cheese).",
+      "It restarts by itself after each change. Nothing else needs restarting.",
     ],
   },
   "first-run": {
@@ -133,7 +164,7 @@ export const RESOLUTION_DOCS = {
   "heights-unreadable": {
     title: "The robot height table can't be read",
     cause:
-      "vision_processor needs its bot_heights_file to place robots at the right height, and fails to start without it.",
+      "ssl-vision-processor needs its bot_heights_file to place robots at the right height, and fails to start without it.",
     steps: [
       "Check the file named by vision.yml's defaults.bot_heights_file (robot-heights.yml when unset) is in the config folder. The host prints that folder at startup.",
       "Check the file is valid YAML: one `team name: height in mm` per line.",
@@ -142,11 +173,14 @@ export const RESOLUTION_DOCS = {
   "loopback-multicast-off": {
     title: "Multicast is off on the loopback interface",
     cause:
-      "Programs on this machine that multicast over loopback (e.g. a vision_processor and the GUI on one laptop with no network) won't hear each other.",
+      "This machine has no network in use, so its programs (an ssl-vision-processor and the GUI on one laptop) can only reach each other over loopback, where Ubuntu turns multicast off.",
     steps: [
-      "Enable it until the next reboot:",
+      "Connect a network, or turn loopback multicast on until the next reboot:",
       "$ sudo ip link set lo multicast on",
-      "Not needed when every program uses a real network interface.",
+      "$ sudo ip route add 224.0.0.0/4 dev lo src 127.0.0.1",
+      "With automatic interfaces the GUI then uses lo by itself. Restart any ssl-vision-processor already running.",
+      "Before connecting a network again, remove the route, or multicast keeps going to loopback only:",
+      "$ sudo ip route del 224.0.0.0/4 dev lo",
     ],
   },
   "region-uncovered": {
@@ -155,11 +189,11 @@ export const RESOLUTION_DOCS = {
       "The camera count splits the field into regions, and no camera is assigned to this one. Nothing there is detected.",
     steps: [
       "Open Layout.",
-      "Assign a camera to the region, add the vision_processor heard for it, or lower the camera count.",
+      "Assign a camera to the region, add the ssl-vision-processor heard for it, or lower the camera count.",
     ],
   },
   "camera-unplaced": {
-    title: "A vision_processor isn't in the layout",
+    title: "An ssl-vision-processor isn't in the layout",
     cause:
       "Detections arrive with a camera ID that no camera in vision.yml has, so the GUI can't configure or calibrate it.",
     steps: [
@@ -183,7 +217,7 @@ export const RESOLUTION_DOCS = {
     steps: [
       "Open the camera's Geometry tab.",
       "Move the corner markers onto the corners of the new region; the first goes on the region's (minX, minY) corner, as the picker says.",
-      "Restart the vision_processor so it recalibrates.",
+      "Restart the ssl-vision-processor so it recalibrates.",
     ],
   },
   "seed-resolution": {
@@ -209,16 +243,16 @@ export const RESOLUTION_DOCS = {
       "The field dimensions changed after this calibration was locked, so it was solved against the old field lines.",
     steps: [
       "Open the camera's Geometry tab.",
-      "Unlock the calibration and restart the vision_processor to recalibrate, then lock the new one.",
+      "Unlock the calibration and restart the ssl-vision-processor to recalibrate, then lock the new one.",
     ],
   },
   "calibration-resolution": {
     title: "Locked calibration doesn't match the camera resolution",
     cause:
-      "The calibration was solved at a different aspect ratio than the camera now sends; vision_processor can't rescale it.",
+      "The calibration was solved at a different aspect ratio than the camera now sends; ssl-vision-processor can't rescale it.",
     steps: [
       "Open the camera's Geometry tab.",
-      "Unlock, restart the vision_processor to recalibrate, then lock again.",
+      "Unlock, restart the ssl-vision-processor to recalibrate, then lock again.",
     ],
   },
 } satisfies Record<string, ResolutionDoc>;

@@ -21,7 +21,7 @@ type pathFlags struct {
 	configFile string
 	logFile    *string
 	imgDir     *string
-	// runCameras is -runCameras: the host runs the vision_processors, each in
+	// runCameras is -runCameras: the host runs the ssl-vision-processors, each in
 	// its own directory under runDir.
 	runCameras bool
 }
@@ -34,7 +34,7 @@ type paths struct {
 	// logFile is empty for no log file.
 	logFile string
 	imgDir  string
-	// runDir holds each camera's vision_processor working directory, empty
+	// runDir holds each camera's ssl-vision-processor working directory, empty
 	// without -runCameras.
 	runDir string
 }

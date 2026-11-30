@@ -17,7 +17,7 @@ func microsPerFileUnit(driver string) float64 {
 	return 1000
 }
 
-// blockDriver is a camera: block's driver, vision_processor's SPINNAKER when
+// blockDriver is a camera: block's driver, ssl-vision-processor's SPINNAKER when
 // unset.
 func blockDriver(block map[string]any) string {
 	if d, ok := block["driver"].(string); ok && d != "" {

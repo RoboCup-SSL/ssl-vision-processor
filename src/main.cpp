@@ -435,6 +435,6 @@ int main(int argc, char* argv[]) {
 		}
 	}
 
-	VP_LOG("Stopping vision_processor");
+	VP_LOG("Stopping ssl-vision-processor");
 	return 0;
 }

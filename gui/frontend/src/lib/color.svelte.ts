@@ -56,8 +56,12 @@ export function yuvToRgb(c: YUV): RGB {
 // ones (YuvPositionPane.svelte shades the unreachable ones on its canvas,
 // same convention as a CIE chromaticity diagram graying out everything
 // outside the sRGB triangle).
+// rgbToYuv rounds to integers, which can put a real color (white, every
+// saturated primary) up to ~2.9 outside, so a smaller overflow still counts.
+export const GAMUT_TOLERANCE = 3;
+
 export function yuvInGamut(c: YUV): boolean {
-  return yuvGamutOverflow(c) === 0;
+  return yuvGamutOverflow(c) < GAMUT_TOLERANCE;
 }
 
 // How far the unclamped decode lands outside [0,255], summed over R/G/B --
@@ -154,7 +158,7 @@ export interface ColorConfigData {
   pink: RGB;
 }
 
-// vision_processor's own fallbacks, from the host's schema -- what a camera
+// ssl-vision-processor's own fallbacks, from the host's schema -- what a camera
 // runs for anything neither it nor the shared defaults set.
 export function defaultColorConfig(): ColorConfigData {
   const rgb = (cls: ColorClass): RGB => {
@@ -243,7 +247,7 @@ function fromBlock(block: Block, base: ColorConfigData): ColorConfigData {
   return out;
 }
 
-// What a camera runs before its own overrides: vision_processor's built-in
+// What a camera runs before its own overrides: ssl-vision-processor's built-in
 // fallbacks under the document's shared defaults.color.
 function inheritedColor(): ColorConfigData {
   return fromBlock(

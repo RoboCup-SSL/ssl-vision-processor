@@ -1,11 +1,11 @@
 // A camera's field line detection settings: config.yml's geometry: block,
 // minus what the host derives (camera_amount, line_corners). Per camera, like
 // the camera: block in cameraSettings.svelte.ts: the camera's own value, else
-// vision.yml's defaults.geometry, else vision_processor's fallback. Edits go
+// vision.yml's defaults.geometry, else ssl-vision-processor's fallback. Edits go
 // into the camera's own block, and setting a key back to what it would
 // inherit removes it.
 //
-// vision_processor uses these only while it calibrates: at startup, and only
+// ssl-vision-processor uses these only while it calibrates: at startup, and only
 // when the host isn't publishing a locked calibration for the camera.
 import { config, cameraDoc } from "./config.svelte";
 import { fallback, setting } from "./schema.svelte";

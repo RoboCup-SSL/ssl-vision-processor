@@ -2,7 +2,7 @@
 #
 # Check, enable, or disable multicast on the loopback interface.
 #
-# vision_processor and the gui host talk over multicast. When both run on one
+# ssl-vision-processor and the gui host talk over multicast. When both run on one
 # machine, or a test sends and receives on the same machine, the packets go
 # over loopback, which Ubuntu ships with multicast off. The change takes effect
 # at once and lasts until reboot.

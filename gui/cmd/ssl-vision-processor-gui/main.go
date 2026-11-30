@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,27 +38,28 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-var address = flag.String("address", ":8085", "The address on which the vision processor GUI and API are served, default: :8085")
+var address = flag.String("address", ":8080", "The address on which the SSL Vision Processor GUI and API are served")
 
 // The vision and game controller addresses (vision.yml's defaults.network)
 // and the interfaces the host uses (host.interfaces) can change at runtime, so
 // there are no flags for them.
 
 // vision.yml holds everything the host owns: the field template, shared and
-// per-camera vision_processor settings, and locked calibrations. It lives in
+// per-camera ssl-vision-processor settings, and locked calibrations. It lives in
 // one flat folder; see config.ValidName.
 var configDir = flag.String("configDir", "", "Folder holding every config file, created if missing. Default: $XDG_CONFIG_HOME or ~/.config, then rcssl/vision-processor-gui")
-var configFile = flag.String("configFile", "vision.yml", "Config file (field, cameras, calibrations): a file name in -configDir, created if missing. Default: vision.yml")
+var configFile = flag.String("configFile", "vision.yml", "Config file (field, cameras, calibrations): a file name in -configDir, created if missing")
 
 var allowOrigin = flag.String("allowOrigin", "", "Comma-separated origins (scheme://host:port) whose browser pages may use the API on a competition field, besides the host's own; * for any. In a lab, pages from this network are allowed anyway. Default: none")
 var allowHost = flag.String("allowHost", "", "Comma-separated extra names this host is reached by, e.g. a DNS alias; * to turn the check off. Its IPs, hostname, .local name and reverse-DNS names are always accepted. Default: none")
 var openapiOut = flag.String("openapi", "", "Write the API's OpenAPI spec to this path and exit (make builds openapi.json with it)")
 var imgDir = flag.String("imgDir", "", "Directory the vision processor writes debug snapshot images to. Default: $XDG_STATE_HOME or ~/.local/state, then rcssl/vision-processor-gui/img")
-var logLevelFlag = flag.String("logLevel", "Info", "Log Level: Debug, Info, Warn, Error. Default: Info")
+var logLevelFlag = flag.String("logLevel", "Info", "Log level: Debug, Info, Warn, Error")
+var verbose = flag.Bool("verbose", false, "Same as -logLevel Debug, as in the other league tools")
 
-// A host either runs every camera's vision_processor or none: then they run
+// A host either runs every camera's ssl-vision-processor or none: then they run
 // as their own services, configured over the network.
-var runCameras = flag.Bool("runCameras", false, "Run every camera's vision_processor on this machine, found on PATH, restarting it when a startup-only setting changes. Each camera gets a config_path, cam<id>.yml, if it has none. Default: off, they run as their own services")
+var runCameras = flag.Bool("runCameras", false, "Run every camera's ssl-vision-processor on this machine, found on PATH, restarting it when a startup-only setting changes. Each camera gets a config_path, cam<id>.yml, if it has none. Default: off, they run as their own services")
 
 var logFile = flag.String("logFile", "", "Rotating log file to write alongside stderr, empty to disable. Default: $XDG_STATE_HOME or ~/.local/state, then rcssl/vision-processor-gui/logs/vision-processor-gui.log")
 var showVersion = flag.Bool("version", false, "Print the version and exit")
@@ -101,6 +101,9 @@ func run() int {
 	// but reported after it, so the warning goes through the same handler as
 	// everything else.
 	level, levelErr := logging.ParseLevel(*logLevelFlag)
+	if *verbose {
+		level, levelErr = slog.LevelDebug, nil
+	}
 
 	closeLog, logErr := logging.Setup(logging.Config{
 		Level: level,
@@ -117,7 +120,7 @@ func run() int {
 	}
 
 	build := buildinfo.Get()
-	slog.Info("Init VP GUI", "version", build.Version, "commit", build.Repo.Commit, "dirty", build.Repo.Dirty, "proto", build.Proto.Commit)
+	slog.Info("starting SSL Vision Processor GUI", "version", build.Version, "commit", build.Repo.Commit, "dirty", build.Repo.Dirty, "proto", build.Proto.Commit)
 	logPaths(p)
 
 	var vpCommand []string
@@ -125,12 +128,12 @@ func run() int {
 	if *runCameras {
 		vp, err := findVisionProcessor()
 		if err != nil {
-			slog.Error("-runCameras needs vision_processor on PATH", "err", err)
+			slog.Error("-runCameras needs ssl-vision-processor on PATH", "err", err)
 
 			return 1
 		}
 
-		slog.Info("mode", "cameras", "local", "vision_processor", vp)
+		slog.Info("mode", "cameras", "local", "binary", vp)
 		vpCommand = []string{vp}
 	} else {
 		slog.Info("mode", "cameras", "external")
@@ -164,11 +167,21 @@ func run() int {
 
 	slog.Info("loaded config", "path", p.config())
 
+	// Bound before anything starts, so a taken port stops the host before it
+	// opens sockets or starts (and, restarted by systemd, keeps killing) the
+	// supervised ssl-vision-processors.
+	ln, err := listenUI(*address)
+	if err != nil {
+		slog.Error(err.Error())
+
+		return 1
+	}
+
 	// register Ctrl+C handler
 	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopSignals()
 
-	warnLoopbackMulticast()
+	warnLoopbackMulticast(h.store)
 	warnFirewall(ufwConfig, *address, udpPorts(h.store))
 
 	// Reverse lookups can be slow; until they finish, the host is still
@@ -188,10 +201,10 @@ func run() int {
 		return geom.Run(ctx, func(encoded []byte) {
 			sendGeometry(sockets, store, encoded)
 			publishGeometryToHub(wsHub, geom)
-			// Live calibration and socket state come from the network, not the
-			// store, so they're refreshed on this tick rather than only on
-			// store changes.
-			publishConfigState(wsHub, store)
+		})
+	})
+	runBackground(&wg, "housekeeping loop", func() error {
+		return everyTick(ctx, housekeepingInterval, func() {
 			// After a suspend every socket is reopened: the network may have
 			// gone away and come back while nothing ran to notice.
 			if slept := suspend.Check(); slept > 0 {
@@ -202,15 +215,19 @@ func run() int {
 			// follows cables, Wi-Fi, and containers coming and going.
 			sockets.apply(store)
 			match.SetHeightsFile(botHeightsFile(store))
+			// Live calibration and socket state come from the network, not the
+			// store, so they're refreshed on this tick rather than only on
+			// store changes.
+			publishConfigState(wsHub, store)
 			publishStatus(wsHub, status)
-			publishJSON(wsHub, processesStateTopic, h.procs.Statuses())
+			processesTopic.publish(wsHub, h.procs.Statuses())
 		})
 	})
 	runBackground(&wg, "config file watcher", func() error { return store.Watch(ctx, configWatchInterval) })
 	runBackground(&wg, "live field publish loop", func() error { return publishLiveField(ctx, wsHub, status.live) })
 
 	if h.procs != nil {
-		runBackground(&wg, "vision_processor supervisor", func() error { return h.procs.Run(ctx) })
+		runBackground(&wg, "ssl-vision-processor supervisor", func() error { return h.procs.Run(ctx) })
 	}
 
 	// Shutdown waits for every request to finish, so the ones that wait for
@@ -219,7 +236,6 @@ func run() int {
 	defer cancelRequests()
 
 	srv := &http.Server{
-		Addr:              *address,
 		Handler:           h.handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return requests },
@@ -229,12 +245,11 @@ func run() int {
 	serveFailed := make(chan struct{})
 
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("http server init failed", "err", err)
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("http server stopped", "err", err)
 
-			// ListenAndServer always returns, but ErrServerClosed is the graceful shutdown condition
-			// if we got anything else, the system didn't start and the process should die
-			// call stopSignals() now to cancel the context otherwise we continue to block on Ctrl+C
+			// Serve always returns; anything but ErrServerClosed (a graceful
+			// shutdown) means the UI is gone, so the process stops too.
 			close(serveFailed)
 			stopSignals()
 		}
@@ -261,7 +276,7 @@ func run() int {
 
 	slog.Info("shutdown complete")
 
-	// A port already in use has to read as a failure, or a service manager's
+	// A server that died has to read as a failure, or a service manager's
 	// restart-on-failure never fires.
 	select {
 	case <-serveFailed:
@@ -282,7 +297,7 @@ type host struct {
 	hub     *hub.Hub
 	status  *hostStatus
 	policy  *origins.Policy
-	// procs is nil unless the host runs the vision_processors itself
+	// procs is nil unless the host runs the ssl-vision-processors itself
 	// (-runCameras).
 	procs   *supervisor.Supervisor
 	handler http.Handler
@@ -293,10 +308,10 @@ type hostOptions struct {
 	allowedHosts   []string
 	imgDir         string
 	verbose        bool
-	// vpCommand runs a vision_processor per camera; empty for none. The host
+	// vpCommand runs an ssl-vision-processor per camera; empty for none. The host
 	// then gives every camera a config_path.
 	vpCommand []string
-	// runDir holds each camera's vision_processor working directory.
+	// runDir holds each camera's ssl-vision-processor working directory.
 	runDir string
 }
 
@@ -321,10 +336,16 @@ func newHost(path string, opts hostOptions) (*host, error) {
 	instances := discovery.NewRegistry()
 	match := &referee.Match{}
 	watches := newPeerWatches()
+	var gcSource referee.Source
 	trackReferee := func(r *gamecontroller.Referee, from *net.UDPAddr) {
 		now := time.Now()
-		match.Teams.Record(r.GetYellow().GetName(), r.GetBlue().GetName(), r.BlueTeamOnPositiveHalf, now)
+		// Every sender counts towards the sender_conflict alert; only one
+		// game controller's teams are followed.
 		watches.referee.Record("game controller", nil, from, now)
+
+		if gcSource.Accept(from.IP, now) {
+			match.Teams.Record(r.GetYellow().GetName(), r.GetBlue().GetName(), r.BlueTeamOnPositiveHalf, now)
+		}
 	}
 	live := livefield.NewFeed()
 	track := func(d *vision.SSL_DetectionFrame, from *net.UDPAddr) {
@@ -349,7 +370,7 @@ func newHost(path string, opts hostOptions) (*host, error) {
 	sockets.apply(store)
 	match.SetHeightsFile(botHeightsFile(store))
 
-	wsHub := hub.New(wrapperPacketTopic, configStateTopic, networkStateTopic, alertsStateTopic, processesStateTopic, liveFieldTopic, instancesStateTopic)
+	wsHub := newHub()
 	status := &hostStatus{store: store, sockets: sockets, match: match, live: live, instances: instances}
 	policy.SetStrict(competitionField(store))
 
@@ -362,7 +383,7 @@ func newHost(path string, opts hostOptions) (*host, error) {
 			RunDir:    opts.runDir,
 			ImgDir:    opts.imgDir,
 			OnChange: func() {
-				publishJSON(wsHub, processesStateTopic, procs.Statuses())
+				processesTopic.publish(wsHub, procs.Statuses())
 				// A camera held for a device conflict is an alert.
 				publishStatus(wsHub, status)
 			},
@@ -430,9 +451,10 @@ func writeOpenAPI(path string) int {
 const configWatchInterval = time.Second
 
 // bootstrapConfig creates the config file from the embedded defaults if it
-// doesn't exist yet, and with it the robot height table vision_processor
+// doesn't exist yet, and with it the robot height table ssl-vision-processor
 // needs. Never touches an existing config. A host that runs its cameras
-// (local) gives camera 0 its config_path, cam0.yml, so a webcam works at once.
+// (local) gives camera 0 its config_path, cam0.yml, so choosing a driver is enough to
+// start it.
 func bootstrapConfig(dir, name string, local bool) error {
 	path := filepath.Join(dir, name)
 
@@ -499,9 +521,9 @@ func printReadme() int {
 	return 0
 }
 
-// findVisionProcessor is vision_processor's absolute path, from PATH.
+// findVisionProcessor is ssl-vision-processor's absolute path, from PATH.
 func findVisionProcessor() (string, error) {
-	vp, err := exec.LookPath("vision_processor")
+	vp, err := exec.LookPath("ssl-vision-processor")
 	if err != nil {
 		return "", err
 	}
@@ -587,18 +609,8 @@ func flagSet(name string) bool {
 	return set
 }
 
-// configStateTopic carries config.Store's State to the frontend.
-const configStateTopic = "config.state"
-
 func publishConfigState(wsHub *hub.Hub, store *config.Store) {
-	data, err := json.Marshal(store.State())
-	if err != nil {
-		slog.Error("marshalling config state", "err", err)
-
-		return
-	}
-
-	wsHub.Publish(configStateTopic, data)
+	configTopic.publish(wsHub, store.State())
 }
 
 // networkSockets is the host's multicast groups.
@@ -691,12 +703,17 @@ func cameraStreams(doc config.Document) map[int]video.Stream {
 	return streams
 }
 
-// warnLoopbackMulticast logs once at startup if the loopback interface has
-// multicast off, as Ubuntu ships it. The fix needs root, so it's only
-// suggested.
-func warnLoopbackMulticast() {
+// warnLoopbackMulticast logs once at startup if no network is in use and the
+// loopback interface has multicast off, as Ubuntu ships it. The fix needs
+// root, so it's only suggested.
+func warnLoopbackMulticast(store *config.Store) {
+	if _, _, _, ifaces := currentNetwork(store); multicast.Networked(ifaces) {
+		return
+	}
+
 	if name, enabled, ok := multicast.LoopbackMulticast(); ok && !enabled {
-		slog.Warn("multicast is off on the loopback interface", "interface", name, "enable with", "sudo ip link set "+name+" multicast on")
+		slog.Warn("no network is in use and multicast is off on the loopback interface, so programs on this machine can't hear each other", "interface", name,
+			"enable with", "sudo ip link set "+name+" multicast on && sudo ip route add 224.0.0.0/4 dev "+name+" src 127.0.0.1")
 	}
 }
 
@@ -716,7 +733,7 @@ func warnFirewall(confPath, addr string, udp []string) {
 
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || port == "" {
-		port = "8085"
+		port = "8080"
 	}
 
 	allowUDP := "sudo ufw allow " + strings.Join(udp, ",") + "/udp"
@@ -778,35 +795,12 @@ func ufwEnabled(path string) bool {
 	return false
 }
 
-// networkStateTopic carries NetworkState, and alertsStateTopic every
-// current alert.
-const (
-	networkStateTopic = "network.state"
-	alertsStateTopic  = "alerts.state"
-	// processesStateTopic carries the supervised vision_processors
-	// (-runCameras).
-	processesStateTopic = "processes.state"
-	// instancesStateTopic carries every vision_processor heard announcing.
-	instancesStateTopic = "instances.state"
-)
-
 // publishStatus publishes the network state and the alerts, which depend on
-// it and on the store, and the vision_processors announcing.
+// it and on the store, and the ssl-vision-processors announcing.
 func publishStatus(wsHub *hub.Hub, status StatusSource) {
-	publishJSON(wsHub, networkStateTopic, status.Network())
-	publishJSON(wsHub, alertsStateTopic, status.Alerts())
-	publishJSON(wsHub, instancesStateTopic, status.Instances())
-}
-
-func publishJSON(wsHub *hub.Hub, topic string, v any) {
-	data, err := json.Marshal(v)
-	if err != nil {
-		slog.Error("marshalling websocket topic", "topic", topic, "err", err)
-
-		return
-	}
-
-	wsHub.Publish(topic, data)
+	networkTopic.publish(wsHub, status.Network())
+	alertsTopic.publish(wsHub, status.Alerts())
+	instancesTopic.publish(wsHub, status.Instances())
 }
 
 // hostNetwork is doc's network block. The store only holds validated
@@ -828,10 +822,6 @@ func withSend(opts multicast.Options) multicast.Options {
 	return opts
 }
 
-// wrapperPacketTopic is the hub topic name the frontend already subscribes to
-// (see gui/frontend/src/App.svelte).
-const wrapperPacketTopic = "wrapper_packet.out"
-
 // sendGeometry publishes the geometry on the vision group, unless this is a
 // first run: a host somebody is only trying out has no business telling a real
 // network what the field looks like.
@@ -852,7 +842,48 @@ func publishGeometryToHub(wsHub *hub.Hub, geom *geometry.Geometry) {
 		return
 	}
 
-	wsHub.Publish(wrapperPacketTopic, data)
+	geometryTopic.publish(wsHub, data)
+}
+
+// listenUI binds the GUI's port. Its error is a whole sentence for the log,
+// saying how to pick another port when this one is taken.
+func listenUI(addr string) (net.Listener, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err == nil {
+		return ln, nil
+	}
+
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return nil, fmt.Errorf("can't open the GUI on %s: another program is using that port, possibly another copy of this GUI or its system service. "+
+			"Stop it, or choose another port with -address (for the system service: ADDRESS in /etc/default/ssl-vision-processor-gui)", addr)
+	}
+
+	return nil, fmt.Errorf("can't open the GUI on %s (check -address): %w", addr, err)
+}
+
+// housekeepingInterval paces the host's own upkeep: following the network
+// and the machine, and pushing status to browsers.
+const housekeepingInterval = time.Second
+
+// everyTick runs step now and then every interval until ctx is cancelled. The
+// housekeeping has its own clock, not the geometry tick's, so a slow step
+// (listing interfaces, reading the heights file) can't delay publishing.
+func everyTick(ctx context.Context, interval time.Duration, step func()) error {
+	if ctx.Err() == nil {
+		step()
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			step()
+		}
+	}
 }
 
 // runBackground runs task in its own goroutine tracked by wg, logging its

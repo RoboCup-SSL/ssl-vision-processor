@@ -3,10 +3,11 @@
 // than writing a copy of a Go type: the generated file follows the Go code,
 // and CI fails when it's out of date.
 import type { components } from "./generated/api";
+import type { SSL_WrapperPacketJson } from "../proto/vision/ssl_vision_wrapper_pb";
 
 type Schemas = components["schemas"];
 
-// vision_processor's config.yml layout (defaults, a camera's config). The
+// ssl-vision-processor's config.yml layout (defaults, a camera's config). The
 // spec types it key by key, but the GUI edits it generically, guided by
 // GET /api/schema at run time.
 export type Settings = Record<string, unknown>;
@@ -37,6 +38,7 @@ export type Change = Schemas["ConfigChange"];
 export type Section = Change["section"];
 export type CameraStatus = Schemas["ConfigCameraStatus"];
 export type Warning = Schemas["ConfigWarning"];
+export type PutConfigRequest = Schemas["PutConfigRequest"];
 export type RevisionResponse = Schemas["RevisionResponse"];
 
 export type NetworkState = Schemas["NetworkState"];
@@ -60,7 +62,7 @@ export type VideoDevice = Schemas["V4LDevice"];
 export type SnapshotEntry = Schemas["SnapshotEntry"];
 export type ProcessStatus = Schemas["SupervisorStatus"];
 
-export type ApiError = Schemas["HttpjsonErrorBody"];
+export type ApiError = Schemas["ErrorBody"];
 export type ErrorCode = ApiError["error"];
 
 export type LiveFieldSnapshot = Schemas["LivefieldSnapshot"];
@@ -72,3 +74,11 @@ export type LogRecord = Schemas["LoggingRecord"];
 export type LogLevel = LogRecord["level"];
 export type BuildInfo = Schemas["BuildinfoInfo"];
 export type GitState = Schemas["BuildinfoGit"];
+export type HealthResponse = Schemas["HealthResponse"];
+
+// The WebSocket topics and their data, from the host's topic list. geometry's
+// is a league message, typed by its protobuf definition.
+export type TopicMap = Omit<Schemas["Topics"], "geometry.state"> & {
+  "geometry.state": SSL_WrapperPacketJson;
+};
+export type Topic = keyof TopicMap;

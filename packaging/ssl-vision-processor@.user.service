@@ -1,0 +1,33 @@
+# One ssl-vision-processor as your own user service, for camera %i (0 to 7):
+#
+#   ssl-vision-processor-cameras --user add 0 /dev/video0
+#
+# writes ~/.config/rcssl/vision-processor/cam0.yml and runs
+# systemctl --user enable --now ssl-vision-processor@0. The cameras and the GPU
+# are opened as you, so you need the video and render groups (the command
+# says if you're missing one). User services stop when you log out unless
+# lingering is on: loginctl enable-linger.
+#
+# Environment for every camera, such as OpenCL settings, goes in
+# ~/.config/rcssl/vision-processor/environment.
+
+[Unit]
+Description=SSL Vision Processor, camera %i (RoboCup SSL)
+Documentation=man:ssl-vision-processor(1) man:ssl-vision-processor-cameras(1)
+AssertPathExists=%E/rcssl/vision-processor/cam%i.yml
+
+[Service]
+Type=exec
+EnvironmentFile=-%E/rcssl/vision-processor/environment
+# A camera without a source yet is skipped, not started to fail and restart
+# again and again. It starts once ssl-vision-processor-cameras add gives it
+# one. (Until ssl-vision-processor can wait for one itself.)
+ExecCondition=/usr/bin/ssl-vision-processor-cameras --user ready %i
+ExecStart=/usr/bin/ssl-vision-processor %E/rcssl/vision-processor/cam%i.yml
+StateDirectory=rcssl/vision-processor/cam%i rcssl/vision-processor/cam%i/img
+WorkingDirectory=%S/rcssl/vision-processor/cam%i
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

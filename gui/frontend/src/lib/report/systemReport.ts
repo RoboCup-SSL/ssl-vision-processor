@@ -4,11 +4,11 @@
 // /api/config, if the user includes it) plus what the browser knows about
 // itself, and only ever downloaded or copied, never sent.
 //
-// vision_processor's own state (its logs, its announced config) isn't in it
+// ssl-vision-processor's own state (its logs, its announced config) isn't in it
 // yet.
 
-import { get } from "svelte/store";
-import { requestJSON } from "../api";
+import { api, unwrap } from "../api";
+import { getConfig } from "../config.svelte";
 import type {
   ConfigResponse,
   HostAlert,
@@ -16,7 +16,7 @@ import type {
   SystemInfo,
 } from "../apiTypes";
 import { preferences } from "../preferences.svelte";
-import { connectionState } from "../wrapper-bus";
+import { connection } from "../bus.svelte";
 import { recentErrors } from "./errorLog";
 
 // Bumped when a field changes meaning or moves, so a reader can tell old
@@ -49,9 +49,9 @@ export function isUnavailable(value: object): value is Unavailable {
   return "error" in value && typeof value.error === "string";
 }
 
-async function fetchOr<T>(url: string): Promise<T | Unavailable> {
+async function orUnavailable<T>(answer: Promise<T>): Promise<T | Unavailable> {
   try {
-    return (await (await requestJSON(url)).json()) as T;
+    return await answer;
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) };
   }
@@ -63,7 +63,7 @@ function frontend() {
     // Vite's dev server (npm run dev) rather than the bundle the host embeds.
     dev: import.meta.env.DEV,
     url: location.href,
-    connection: get(connectionState),
+    connection: connection.state,
     preferences: { ...preferences },
   };
 }
@@ -167,10 +167,10 @@ export async function buildReport(
 ): Promise<SystemReport> {
   const now = new Date();
   const [host, network, alerts, config, browserInfo] = await Promise.all([
-    fetchOr<SystemInfo>("/api/system"),
-    fetchOr<NetworkState>("/api/network"),
-    fetchOr<HostAlert[]>("/api/alerts"),
-    options.includeConfig ? fetchOr<ConfigResponse>("/api/config") : undefined,
+    orUnavailable(unwrap(api.GET("/api/system"))),
+    orUnavailable(unwrap(api.GET("/api/network"))),
+    orUnavailable(unwrap(api.GET("/api/alerts"))),
+    options.includeConfig ? orUnavailable(getConfig()) : undefined,
     browser(),
   ]);
 

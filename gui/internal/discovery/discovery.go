@@ -1,4 +1,4 @@
-// Package discovery keeps the table of vision_processor instances heard
+// Package discovery keeps the table of ssl-vision-processor instances heard
 // announcing themselves: the SSL_VPConfig each sends on the vision group about
 // once a second, keyed by its instance name.
 package discovery
@@ -29,7 +29,7 @@ type Config []byte
 
 func (c Config) MarshalJSON() ([]byte, error) { return c, nil }
 
-// Instance is one vision_processor, as it last announced itself.
+// Instance is one ssl-vision-processor, as it last announced itself.
 type Instance struct {
 	Name     string `json:"instance"`
 	CameraID uint32 `json:"cameraId"`
@@ -79,18 +79,18 @@ func (r *Registry) Record(config *vision.SSL_VPConfig, from *net.UDPAddr, now ti
 
 	encoded, err := protojson.Marshal(config)
 	if err != nil {
-		slog.Warn("dropping vision_processor announce", "instance", name, "from", address, "err", err)
+		slog.Warn("dropping ssl-vision-processor announce", "instance", name, "from", address, "err", err)
 
 		return
 	}
 
 	switch {
 	case e == nil:
-		slog.Info("vision_processor discovered", "instance", name, "cam", config.GetCameraId(), "from", address)
+		slog.Info("ssl-vision-processor discovered", "instance", name, "cam", config.GetCameraId(), "from", address)
 	case e.address != address:
-		slog.Info("vision_processor moved", "instance", name, "from", address, "was", e.address)
+		slog.Info("ssl-vision-processor moved", "instance", name, "from", address, "was", e.address)
 	default:
-		slog.Info("vision_processor config changed", "instance", name, "cam", config.GetCameraId())
+		slog.Info("ssl-vision-processor config changed", "instance", name, "cam", config.GetCameraId())
 	}
 
 	r.instances[name] = &entry{config: config, encoded: encoded, address: address, last: now}
@@ -105,7 +105,7 @@ func (r *Registry) Instances(now time.Time) []Instance {
 
 	for name, e := range r.instances {
 		if now.Sub(e.last) > Forget {
-			slog.Info("vision_processor gone", "instance", name, "from", e.address)
+			slog.Info("ssl-vision-processor gone", "instance", name, "from", e.address)
 			delete(r.instances, name)
 
 			continue

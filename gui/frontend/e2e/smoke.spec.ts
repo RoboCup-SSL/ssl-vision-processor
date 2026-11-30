@@ -2,7 +2,8 @@
 // error, and the main paths through the API (edit, reject, unlock) work from
 // the UI. The host runs on testdata/vision.yml: two cameras, camera 0 with a
 // locked calibration.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import {
   expect,
   test,
@@ -23,7 +24,6 @@ const PAGES = [
   "0/geometry",
   "0/color",
   "0/stream",
-  "0/debug",
   "1/camera",
   "1/geometry",
   "1/color",
@@ -75,7 +75,7 @@ test("every page renders", async ({ page }) => {
 
   for (const hash of PAGES) {
     // Same-document navigation: only the hash changes, as when clicking
-    // through the sidebar.
+    // through the tabs.
     await page.goto(`/#${hash}`);
     await expect(page).toHaveURL(new RegExp(`#${hash}$`));
     await expect(
@@ -96,7 +96,7 @@ test("an edit applies live and shows as unsaved", async ({ page }) => {
   expect((await put).status()).toBe(200);
 
   await expect(
-    page.getByRole("link", { name: "Dimensions*" }).first(),
+    page.getByRole("tab", { name: "Dimensions*" }).first(),
   ).toBeVisible();
 
   const geometry = (await (await page.request.get("/api/geometry")).json()) as {
@@ -108,11 +108,18 @@ test("an edit applies live and shows as unsaved", async ({ page }) => {
 test("a rejected edit shows the host's reason", async ({ page }) => {
   await page.goto("/#0/field_dimensions");
 
-  await page.getByRole("spinbutton", { name: "Field width" }).fill("0");
+  const width = page.getByRole("spinbutton", { name: "Field width" });
+  const before = await width.inputValue();
+  await width.fill("0");
 
   await expect(page.getByRole("alert")).toContainText(
     "field_width: must be greater than 0",
   );
+
+  // Kept while it's being typed in, then back to what the host has.
+  await expect(width).toHaveValue("0");
+  await width.blur();
+  await expect(width).toHaveValue(before);
 });
 
 test("unlocking a calibration goes through the API", async ({ page }) => {
@@ -136,13 +143,37 @@ test("unlocking a calibration goes through the API", async ({ page }) => {
   expect(state.document.cameras[0]?.calibration).toBeUndefined();
 });
 
-test("leaving a page right after an edit", async ({ page }) => {
-  // Known bug: flowbite-svelte 1.33.1's Input calls its onblur prop through
-  // state Svelte has already torn down when a focused input unmounts
-  // (derived_inert, then "L(...) is not a function"). The edit itself is
-  // saved first. Remove test.fail once it's fixed, and this test guards it.
-  test.fail();
+test("a dragged corner stays where it's dropped", async ({ page }) => {
+  // Guards a fixed bug: the starting corners were fractional on images whose
+  // size isn't a multiple of 20 (the fixture's is 1424 wide), the host
+  // refused the whole edit, and the corner jumped back on release.
+  await page.goto("/#0/geometry");
+  const handle = page.locator("circle.handle").nth(1);
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("no corner handle");
 
+  const put = page.waitForResponse(
+    (r) => r.url().endsWith("/api/config") && r.request().method() === "PUT",
+  );
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, box.y + 30, { steps: 5 });
+  await page.mouse.up();
+  expect((await put).status()).toBe(200);
+
+  const state = (await (await page.request.get("/api/config")).json()) as {
+    document: { cameras: { seed?: { lineCorners: number[][] } }[] };
+  };
+  const seed = state.document.cameras[0]?.seed;
+  expect(seed?.lineCorners).toHaveLength(4);
+  await expect(handle).toHaveAttribute("cx", String(seed?.lineCorners[1]?.[0]));
+});
+
+test("leaving a page right after an edit", async ({ page }) => {
+  // Guards a fixed bug: unmounting a focused flowbite-svelte Input called its
+  // onblur through torn-down state ("L(...) is not a function"). Gone with
+  // svelte 5.58.0 (flowbite-svelte 1.33.1 unchanged).
   const errors = pageErrors(page);
 
   await page.goto("/#0/field_dimensions");
@@ -240,9 +271,58 @@ test("saving writes the file and clears the unsaved marker", async ({
     await page.getByRole("button", { name: "Save 1 change" }).click();
 
     await expect(
-      page.getByRole("link", { name: "Dimensions", exact: true }).first(),
+      page.getByRole("tab", { name: "Dimensions", exact: true }).first(),
     ).toBeVisible();
     expect(readFileSync(path, "utf8")).toContain("field_width: 6100");
+  });
+});
+
+test("a configuration can be saved under another name, and loaded again", async ({
+  page,
+  request,
+}) => {
+  await withConfigFile(request, async (path, original) => {
+    const copy = join(dirname(path), "copy.yml");
+    const width = page.getByRole("spinbutton", { name: "Field width" });
+    const choose = async (item: string): Promise<void> => {
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("button", { name: item }).click();
+    };
+
+    try {
+      await page.goto("/#0/field_dimensions");
+      const put = page.waitForResponse((r) => r.request().method() === "PUT");
+      await width.fill("6100");
+      await put;
+
+      await choose("Save as…");
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("File name").fill("copy.yml");
+      // Outlasts the state the host publishes every second.
+      await page.waitForTimeout(1500);
+      await expect(dialog.getByLabel("File name")).toHaveValue("copy.yml");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(readFileSync(copy, "utf8")).toContain("field_width: 6100");
+      expect(readFileSync(path, "utf8")).toBe(original);
+
+      // A name outside the folder is refused, and the dialog stays.
+      await choose("Load…");
+      await dialog.getByLabel("File name").fill("../vision.yml");
+      await dialog.getByRole("button", { name: "Load", exact: true }).click();
+      await expect(page.getByRole("alert").last()).toContainText("vision.yml");
+      await expect(dialog).toBeVisible();
+
+      await dialog.getByLabel("File name").fill("vision.yml");
+      await dialog.getByRole("button", { name: "Load", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(width).toHaveValue("6000");
+    } finally {
+      await request.post("/api/config/load", {
+        data: { name: basename(path) },
+      });
+      rmSync(copy, { force: true });
+    }
   });
 });
 
@@ -273,9 +353,9 @@ test("a file changed on disk can be loaded", async ({ page, request }) => {
 test("debug snapshots reach the page", async ({ page }) => {
   await page.goto("/#0/geometry");
 
-  // The corner picker's calibration input, and the snapshot grid.
+  // The corner picker's calibration input.
   const picker = page
-    .locator('img[src*="/api/snapshot/0/geomcalib_input"]')
+    .locator('img[src*="/api/snapshots/0/geomcalib_input"]')
     .first();
   await expect(picker).toBeVisible();
   expect(
@@ -284,7 +364,12 @@ test("debug snapshots reach the page", async ({ page }) => {
     ),
   ).toBeGreaterThan(0);
 
-  await expect(page.getByText("cam 0 / raw")).toBeVisible();
+  // The calibration and detection views, each on its own page.
+  await expect(page.getByAltText("cam 0 Line pixels")).toBeVisible();
+  await expect(page.getByAltText("cam 0 Line segments")).toHaveCount(0);
+
+  await page.goto("/#0/color");
+  await expect(page.getByAltText("cam 0 Flat")).toBeVisible();
 });
 
 // A half field with one camera: the wizard stores it as 2 regions of the full
@@ -356,7 +441,7 @@ test("the settings menu opens the API reference", async ({ page, context }) => {
   await docs.waitForLoadState();
   expect(docs.url()).toMatch(/\/api\/docs$/);
   await expect(
-    docs.getByText("vision_processor GUI host").first(),
+    docs.getByText("SSL Vision Processor GUI").first(),
   ).toBeVisible();
   await docs.close();
 });

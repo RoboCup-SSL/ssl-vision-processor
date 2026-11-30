@@ -11,7 +11,7 @@ import (
 )
 
 // Network is the vision and game controller multicast addresses, from the
-// config.yml-layout network: block. vision_processor reads the same block at
+// config.yml-layout network: block. ssl-vision-processor reads the same block at
 // startup, and the host uses it for its own sockets, so both always agree.
 type Network struct {
 	VisionIP   string
@@ -20,7 +20,7 @@ type Network struct {
 	GCPort     int
 }
 
-// The vision_processor's own fallbacks (Resources.cpp) for keys the network
+// The ssl-vision-processor's own fallbacks (Resources.cpp) for keys the network
 // block leaves out.
 var defaultNetwork = Network{
 	VisionIP:   "224.5.23.2",

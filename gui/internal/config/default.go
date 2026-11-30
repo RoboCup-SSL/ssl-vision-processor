@@ -27,6 +27,7 @@ func Default() (Document, error) {
 		FirstRun:           true,
 		Field:              field,
 		OptionalFieldLines: optional,
+		Defaults:           Settings{"camera": map[string]any{"driver": DriverNone}},
 		Cameras:            []Camera{{CameraID: 0}},
 	}
 
@@ -48,7 +49,7 @@ func Default() (Document, error) {
 	return doc, doc.Validate()
 }
 
-// AssignLocal readies d for a host that runs every camera's vision_processor:
+// AssignLocal readies d for a host that runs every camera's ssl-vision-processor:
 // a camera in every region, each run on this host from a config file of its
 // own.
 func (d *Document) AssignLocal(ownFile string) {

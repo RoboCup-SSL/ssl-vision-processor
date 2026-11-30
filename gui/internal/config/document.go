@@ -1,5 +1,5 @@
 // Package config owns vision.yml: the single host-owned file holding the
-// field template, shared and per-camera vision_processor settings, and
+// field template, shared and per-camera ssl-vision-processor settings, and
 // explicitly locked camera calibrations. See Store for the live working copy
 // and its relationship to the file on disk.
 package config
@@ -28,7 +28,7 @@ import (
 // than µs.
 const Version = 2
 
-const fileHeader = `# vision-processor-gui configuration. Edit freely: the GUI watches this file
+const fileHeader = `# SSL Vision Processor GUI configuration. Edit freely: the GUI watches this file
 # and asks before applying or overwriting changes made here. Comments are not
 # preserved when the GUI saves.
 `
@@ -44,39 +44,39 @@ type Document struct {
 	OptionalFieldLines geometry.OptionalLinesConfig `yaml:"optional_field_lines" json:"optionalFieldLines"`
 	// Models is SSL_GeometryModels in protojson (proto field names).
 	Models map[string]any `yaml:"models,omitempty" json:"models,omitempty"`
-	// Defaults uses vision_processor's own config.yml layout (camera:,
+	// Defaults uses ssl-vision-processor's own config.yml layout (camera:,
 	// geometry:, color:, thresholds:, ...) and applies to every camera.
 	Defaults Settings `yaml:"defaults,omitempty" json:"defaults,omitempty"`
 	Layout   *Layout  `yaml:"layout,omitempty" json:"layout,omitempty"`
 	// Teams overrides robot heights by team. Shown in the GUI only for now:
-	// vision_processor still looks heights up in bot_heights_file by game
+	// ssl-vision-processor still looks heights up in bot_heights_file by game
 	// controller team name.
 	Teams *Teams `yaml:"teams,omitempty" json:"teams,omitempty"`
 	// CompetitionField is a match setup, with a game controller, rather than
 	// casual lab use. The GUI keys height choices by team and raises missing
-	// setup to errors; vision_processor doesn't read it.
+	// setup to errors; ssl-vision-processor doesn't read it.
 	CompetitionField bool     `yaml:"competition_field,omitempty" json:"competitionField,omitempty"`
 	Cameras          []Camera `yaml:"cameras" json:"cameras"`
 	// Tracker is the autoref tracker group. The GUI host listens on it for
-	// the Live Field page; no vision_processor reads it.
+	// the Live Field page; no ssl-vision-processor reads it.
 	Tracker *Tracker `yaml:"tracker,omitempty" json:"tracker,omitempty"`
-	// Host is settings for this GUI host alone; no vision_processor reads it.
+	// Host is settings for this GUI host alone; no ssl-vision-processor reads it.
 	Host *Host `yaml:"host,omitempty" json:"host,omitempty"`
 }
 
-// Settings is vision_processor's config.yml layout: blocks (camera,
+// Settings is ssl-vision-processor's config.yml layout: blocks (camera,
 // thresholds, color, ...) of keys, as GET /api/schema describes them.
 type Settings map[string]any
 
 // Layout is how the field is split between cameras.
 type Layout struct {
 	// CameraCount is the number of regions the field is split into
-	// (vision_processor's geometry.camera_amount). It can exceed the number of
+	// (ssl-vision-processor's geometry.camera_amount). It can exceed the number of
 	// cameras, leaving some regions uncovered.
 	CameraCount int `yaml:"camera_count" json:"cameraCount"`
 	// HalfField marks a physical field that's half of the one described:
 	// the field is entered as the full field it's half of, and its cameras
-	// cover half the regions. Only the GUI reads it; vision_processor only
+	// cover half the regions. Only the GUI reads it; ssl-vision-processor only
 	// ever sees the regions.
 	HalfField bool `yaml:"half_field,omitempty" json:"halfField,omitempty"`
 }
@@ -87,7 +87,7 @@ func (d Document) HalfField() bool {
 }
 
 // Teams overrides robot heights by team. Keyed by the game controller's
-// team name, as vision_processor's height table is, so an override follows
+// team name, as ssl-vision-processor's height table is, so an override follows
 // its team through a color switch (the game controller swaps the whole team
 // record, name included, between colors).
 type Teams struct {
@@ -129,7 +129,7 @@ func (t TeamOverride) validate(prefix string) error {
 	return errs
 }
 
-// CameraCounts are the supported Layout.CameraCount values. vision_processor
+// CameraCounts are the supported Layout.CameraCount values. ssl-vision-processor
 // accepts any power of 2; the GUI supports up to 4 for now.
 var CameraCounts = []int{1, 2, 4}
 
@@ -175,14 +175,14 @@ func (d Document) InterfaceSelection() (auto bool, skip []string) {
 	return i.Auto == nil || *i.Auto, i.Skip
 }
 
-// Camera is one vision_processor instance, keyed by camera_id (its position
+// Camera is one ssl-vision-processor instance, keyed by camera_id (its position
 // on the field), not by which machine runs it.
 type Camera struct {
 	CameraID int    `yaml:"camera_id" json:"cameraId"`
 	Instance string `yaml:"instance,omitempty" json:"instance,omitempty"`
 	// ConfigPath is a host-local config.yml, a file name in the config folder,
 	// to regenerate from this document
-	// for a vision_processor on the same machine. Empty for remote instances.
+	// for an ssl-vision-processor on the same machine. Empty for remote instances.
 	ConfigPath string `yaml:"config_path,omitempty" json:"configPath,omitempty"`
 	// Config overrides Defaults, same config.yml layout, deep-merged.
 	Config      Settings     `yaml:"config,omitempty" json:"config,omitempty"`
@@ -213,7 +213,7 @@ type Seed struct {
 	Resolution  [2]int   `yaml:"resolution,flow" json:"resolution"`
 	LineCorners [][2]int `yaml:"line_corners,flow" json:"lineCorners"`
 	// GoalSideMarker records which corner-picker marker (1-4) was chosen as
-	// the goal-side corner. vision_processor never reads it.
+	// the goal-side corner. ssl-vision-processor never reads it.
 	GoalSideMarker int `yaml:"goal_side_marker,omitempty" json:"goalSideMarker,omitempty"`
 	// Slot is the slot the corners were picked for. Moving the camera to
 	// another slot makes them stale. Nil for corners saved before slots were
@@ -222,7 +222,7 @@ type Seed struct {
 }
 
 // Calibration is a locked SSL_GeometryCameraCalibration, published in place
-// of whatever the camera's vision_processor last sent.
+// of whatever the camera's ssl-vision-processor last sent.
 type Calibration struct {
 	LockedAt time.Time `yaml:"locked_at" json:"lockedAt"`
 	// FieldHash identifies the field dimensions the calibration was solved
@@ -719,7 +719,7 @@ func deepCopy(v any) any {
 	}
 }
 
-// DefaultBotHeightsFile is vision_processor's bot_heights_file when unset
+// DefaultBotHeightsFile is ssl-vision-processor's bot_heights_file when unset
 // (src/Resources.cpp).
 const DefaultBotHeightsFile = "robot-heights.yml"
 

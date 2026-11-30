@@ -12,10 +12,11 @@
 //
 // Ticks are per browser and per config file, in localStorage like
 // preferences.svelte.ts. Restarting clears the ticks and never touches config.
+import { stableJSON } from "../util";
 import { config, type CameraDoc } from "../config.svelte";
 import { network } from "../network.svelte";
 import { hostAlerts } from "../alerts/hostAlerts.svelte";
-import { connectionState, type ConnectionState } from "../wrapper-bus";
+import { connection, type ConnectionState } from "../bus.svelte";
 
 export type Status = "done" | "todo" | "attention" | "recheck";
 
@@ -61,7 +62,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 // Which host alert codes put an automatic item in "attention". Cautions
-// don't: they're often fine, so they leave the item done.
+// don't: they're often fine, so they leave the item done (teams aside).
 const ALERT_CODES: Partial<Record<ItemId, string[]>> = {
   network: ["socket_problem", "loopback_multicast_off"],
   layout: ["camera_unplaced", "region_uncovered", "camera_id_conflict"],
@@ -86,10 +87,12 @@ export type Note =
         | "networkProblem"
         | "layoutProblem"
         | "notHeard"
+        | "noCamera"
         | "notCalibrated"
         | "calibratedNotLocked"
         | "locked"
         | "teamsProblem"
+        | "noHeights"
         | "firstRun"
         | "saved";
     };
@@ -171,20 +174,7 @@ function saveTicks(): void {
   }
 }
 
-// JSON with object keys sorted, so the same settings fingerprint the same
-// whatever order the host or a preset happened to list them in.
-function stableJSON(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
-            a.localeCompare(b),
-          ),
-        )
-      : v,
-  );
-}
-
+// What a manual tick judged, so a later change to it asks for a recheck.
 function cameraBlock(camera: CameraDoc, block: string): unknown {
   return {
     defaults: config.doc?.defaults?.[block],
@@ -192,7 +182,6 @@ function cameraBlock(camera: CameraDoc, block: string): unknown {
   };
 }
 
-// What a manual tick judged, so a later change to it asks for a recheck.
 function fingerprint(key: string): string {
   const [id, camera] = key.split(":");
   const cam = config.doc?.cameras.find((c) => String(c.cameraId) === camera);
@@ -258,6 +247,11 @@ function cameraRows(
 }
 
 function processorRow(camera: CameraDoc): { status: Status; note: Note } {
+  const unselected = hostAlerts.list.some(
+    (a) => a.code === "camera_not_selected" && a.cameraId === camera.cameraId,
+  );
+  if (unselected) return { status: "attention", note: { key: "noCamera" } };
+
   const source = network.state?.cameras.find(
     (s) => s.cameraId === camera.cameraId,
   );
@@ -343,6 +337,15 @@ export function itemState(id: ItemId): ItemState {
         })),
       );
     case "teams":
+      // A caution here means no heights are set at all: not a problem yet,
+      // but not done either.
+      if (
+        !alertOpen(id) &&
+        hostAlerts.list.some((a) => a.code === "team_default_height")
+      ) {
+        return { id, status: "todo", note: { key: "noHeights" } };
+      }
+
       return alertItem(id, { key: "teamsProblem" });
     case "save": {
       const unsaved = config.state?.changes.length ?? 0;
@@ -399,9 +402,7 @@ export function restartChecklist(): void {
 
 $effect.root(() => {
   $effect(() => {
-    return connectionState.subscribe((state) => {
-      checklist.connection = state;
-    });
+    checklist.connection = connection.state;
   });
 
   // Each config file keeps its own ticks: load them when the file changes

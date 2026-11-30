@@ -1,13 +1,13 @@
-# vision_processor GUI
+# SSL Vision Processor GUI
 
-A browser interface for setting up and running [vision_processor](../README.md), the SSL's shared vision system.
+A browser interface for setting up and running [ssl-vision-processor](https://github.com/RoboCup-SSL/ssl-vision-processor#readme), the SSL's shared vision system.
 It holds your field geometry and camera settings, locks in camera calibrations, shows live video and the live
 field, and publishes the field geometry to the rest of the league's software.
 
 It is one self-contained program: download it and run it. It needs no installation, no root, and no other files.
 On Ubuntu you can [install the package](#installing-the-package) instead, which can also run it as a service.
 
-Working on the GUI itself? See [DEVELOPMENT.md](DEVELOPMENT.md).
+Working on the GUI itself? See [DEVELOPMENT.md](https://github.com/RoboCup-SSL/ssl-vision-processor/blob/master/gui/DEVELOPMENT.md).
 
 ## Quick start
 
@@ -35,7 +35,7 @@ These steps are for 64-bit Linux, tested on Ubuntu 24.04.
    INF paths configDir=/home/you/.config/rcssl/vision-processor-gui configFile=vision.yml
    INF paths logFile=/home/you/.local/state/rcssl/vision-processor-gui/logs/vision-processor-gui.log
    INF paths imgDir=/home/you/.local/state/rcssl/vision-processor-gui/img
-   INF UI is available url=http://192.168.1.20:8085
+   INF UI is available url=http://192.168.1.20:8080
    ```
 
 3. Open that address in a browser. The setup wizard opens by itself: choose your division, or enter your field's
@@ -43,6 +43,21 @@ These steps are for 64-bit Linux, tested on Ubuntu 24.04.
 
 4. Save when the wizard asks. **The GUI publishes nothing on the network until this first save**, so you can try
    it on a live network without disturbing anyone. Until then, an alert reminds you that it isn't publishing.
+
+5. Connect your cameras. The GUI doesn't include ssl-vision-processor, which does the camera processing: on Ubuntu,
+   install the `ssl-vision-processor` package from the same release (see
+   [`packaging/README.md`](https://github.com/RoboCup-SSL/ssl-vision-processor/blob/master/packaging/README.md)), or
+   build it from source: see the [main README](https://github.com/RoboCup-SSL/ssl-vision-processor#readme). Then:
+
+   - **A webcam or other camera on this machine:** stop the GUI and start it again with `-runCameras`, which runs
+     ssl-vision-processor for you. Then choose the camera's driver on the Camera page. See
+     [Running a webcam with the GUI](#running-a-webcam-with-the-gui).
+   - **Cameras on other machines, or as services:** install the `ssl-vision-processor` package there and set the
+     cameras up with `ssl-vision-processor-cameras` (`man ssl-vision-processor-cameras`), or start ssl-vision-processor
+     by hand. The Layout page shows each one it hears, once they're on the same network and vision address. See
+     [Cameras](#cameras).
+
+   The Setup Checklist at the top of the page covers the rest: the image, calibration, colors and teams.
 
 The program stops when you close the terminal or press Ctrl+C, and picks up where it left off the next time you
 run it. To have it start with the machine, [install the package](#installing-the-package).
@@ -69,12 +84,12 @@ To change your answers: `sudo dpkg-reconfigure ssl-vision-processor-gui`.
 The service runs as its own user, `rcssl-vp-gui`, in the `rcssl` group that every RoboCup SSL tool's package
 shares:
 
-| What                   | Where                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------ |
-| Config folder          | `/var/lib/rcssl/vision-processor-gui/`. Members of `rcssl` can read it.        |
-| Log                    | `journalctl -u ssl-vision-processor-gui`                                       |
-| Address, extra options | `/etc/default/ssl-vision-processor-gui`. Restart the service after editing.    |
-| Start, stop, restart   | `sudo systemctl start ssl-vision-processor-gui`, and so on                     |
+| What                   | Where                                                                       |
+| ---------------------- | --------------------------------------------------------------------------- |
+| Config folder          | `/var/lib/rcssl/vision-processor-gui/`. Members of `rcssl` can read it.     |
+| Log                    | `journalctl -u ssl-vision-processor-gui`                                    |
+| Address, extra options | `/etc/default/ssl-vision-processor-gui`. Restart the service after editing. |
+| Start, stop, restart   | `sudo systemctl start ssl-vision-processor-gui`, and so on                  |
 
 To read the config folder without `sudo`, join the group (`sudo usermod -aG rcssl $USER`), then log in again.
 
@@ -109,8 +124,9 @@ Removing the package (`sudo apt remove`) keeps your settings, and purging it (`s
 folder too, since it holds your locked calibrations. Delete `/var/lib/rcssl/vision-processor-gui` yourself if you
 want it gone.
 
-The package doesn't include vision_processor; see [Cameras](#cameras). The service never runs cameras itself: on a
-machine set up with packages, each vision_processor will run as its own service.
+The package doesn't include ssl-vision-processor; see [Cameras](#cameras). The service never runs cameras itself: on a
+machine set up with packages, each ssl-vision-processor runs as its own service, from the `ssl-vision-processor`
+package.
 
 ## Where things are
 
@@ -152,13 +168,14 @@ Every option is optional. `-h` lists them all.
 
 | Option         | Default              | What it does                                                                       |
 | -------------- | -------------------- | ---------------------------------------------------------------------------------- |
-| `-address`     | `:8085`              | Address and port for the GUI. `127.0.0.1:8085` allows this machine only.           |
+| `-address`     | `:8080`              | Address and port for the GUI. `127.0.0.1:8080` allows this machine only.           |
 | `-configDir`   | see above            | The config folder. Created if missing.                                             |
 | `-configFile`  | `vision.yml`         | The file to use in the config folder: a file name, not a path. Created if missing. |
 | `-logFile`     | see above            | Rotating log file. `-logFile ""` turns it off.                                     |
-| `-imgDir`      | see above            | Where the GUI looks for vision_processor's debug images.                           |
-| `-runCameras`  | off                  | Run every camera's vision_processor on this machine; see [Cameras](#cameras).      |
+| `-imgDir`      | see above            | Where the GUI looks for ssl-vision-processor's debug images.                           |
+| `-runCameras`  | off                  | Run every camera's ssl-vision-processor on this machine; see [Cameras](#cameras).      |
 | `-logLevel`    | `Info`               | `Debug`, `Info`, `Warn`, or `Error`.                                               |
+| `-verbose`     | off                  | The same as `-logLevel Debug`, as in the other league tools.                       |
 | `-allowOrigin` | none                 | Other web pages allowed to use the API on a competition field.                     |
 | `-allowHost`   | none                 | Extra names this machine is reached by, such as a DNS alias.                       |
 | `-version`     |                      | Print the version and exit.                                                        |
@@ -170,14 +187,14 @@ Multicast addresses are set on the GUI's Network page; these are the defaults.
 
 | Traffic                       | Address                                                               | Direction  |
 | ----------------------------- | --------------------------------------------------------------------- | ---------- |
-| GUI in a browser              | TCP `8085`                                                            | In         |
+| GUI in a browser              | TCP `8080`                                                            | In         |
 | Vision (geometry, detections) | UDP `224.5.23.2:10006`                                                | In and out |
 | Game controller               | UDP `224.5.23.1:10003`                                                | In         |
 | Autoref tracker               | UDP `224.5.23.2:10010`                                                | In         |
 | Live video, per camera        | UDP `224.5.23.100:10100` for camera 0, `.101` for camera 1, and so on | In         |
 
 The GUI uses every network interface that is up, has a cable or link, supports multicast, and has an IPv4 address.
-It skips loopback, Docker and VM bridges, and VPNs. The Network page lets you exclude interfaces.
+It skips Docker and VM bridges, VPNs, and loopback unless there's nothing else. The Network page lets you exclude interfaces.
 
 Three settings can trip you up on a stock Ubuntu machine. All need root, so the GUI can't change them for you.
 
@@ -186,11 +203,11 @@ it on (`sudo ufw status` says `active`), it blocks the GUI's port and the traffi
 allow them. The GUI warns at startup when `ufw` is on. Allow its traffic with:
 
 ```sh
-sudo ufw allow 8085/tcp
+sudo ufw allow 8080/tcp
 sudo ufw allow 10003,10006,10010,10100/udp
 ```
 
-Use your own port in place of `8085` if you've changed it with `-address`.
+Use your own port in place of `8080` if you've changed it with `-address`.
 
 **Live video stutters or breaks up.** Linux's default network receive buffer is too small for a video keyframe,
 and the GUI gets no warning when it's capped. [The package](#installing-the-package) raises the limit for you.
@@ -201,13 +218,17 @@ echo 'net.core.rmem_max=4194304' | sudo tee /etc/sysctl.d/60-rcssl-multicast.con
 sudo sysctl --system
 ```
 
-**Nothing is heard with vision_processor on the same machine and no network cable.** Traffic then has to go over
-loopback, where Ubuntu turns multicast off. The GUI logs this at startup. Turn it on, which lasts until the next
-reboot:
+**Nothing is heard with ssl-vision-processor on the same machine and no network cable.** Traffic then has to go over
+loopback, where Ubuntu turns multicast off. The GUI logs this at startup and raises an alert. Turn it on and route
+multicast there, which lasts until the next reboot, then restart ssl-vision-processor:
 
 ```sh
 sudo ip link set lo multicast on
+sudo ip route add 224.0.0.0/4 dev lo src 127.0.0.1
 ```
+
+With automatic interfaces, the GUI uses loopback by itself while there's no network. Before connecting one again,
+remove the route, or multicast keeps going to loopback only: `sudo ip route del 224.0.0.0/4 dev lo`.
 
 ### Browser
 
@@ -219,34 +240,34 @@ FFmpeg libraries, so if video stays blank there, try Chrome first.
 ⚠️ **The GUI has no login.** Anyone who can reach its port can change the running configuration and overwrite
 files in the config folder, including locked calibrations. It can't write outside that folder through the API.
 
-Run it only on a network you trust, or use `-address 127.0.0.1:8085` to allow this machine only. Marking a setup
+Run it only on a network you trust, or use `-address 127.0.0.1:8080` to allow this machine only. Marking a setup
 as a competition field limits which web pages can use the API, but that only applies to browsers.
 
 ## Cameras
 
-This download is the GUI only. It doesn't include vision_processor, which does the camera processing. For now you
-build that from source: see the [main README](../README.md). The GUI finds running vision_processors through the
+This download is the GUI only. It doesn't include ssl-vision-processor, which does the camera processing. For now you
+build that from source: see the [main README](https://github.com/RoboCup-SSL/ssl-vision-processor#readme). The GUI finds running ssl-vision-processors through the
 multicast traffic they send, wherever they run.
 
 There are two ways to run the cameras:
 
 - **On this machine, run by the GUI** (`-runCameras`). Simplest for one or two cameras, such as a lab webcam. The
-  GUI starts a vision_processor for every camera, and restarts it when you change a setting it only reads at
+  GUI starts an ssl-vision-processor for every camera, and restarts it when you change a setting it only reads at
   startup. Camera settings reach it through a file the GUI writes in the config folder, `cam0.yml` for camera 0
   and so on.
-- **As their own services**, the default. For events and larger labs. The GUI starts nothing; each vision_processor
+- **As their own services**, the default. For events and larger labs. The GUI starts nothing; each ssl-vision-processor
   is started separately, on this machine or others. Packages that set these up are planned.
 
 ### Running a webcam with the GUI
 
-1. Build vision_processor, then make sure the shell finds it:
+1. Build ssl-vision-processor, then make sure the shell finds it:
 
    ```sh
    export PATH=/path/to/vision-processor/build:$PATH
-   which vision_processor
+   which ssl-vision-processor
    ```
 
-   The GUI uses the `vision_processor` on your `PATH`. There is no option to point it elsewhere.
+   The GUI uses the `ssl-vision-processor` on your `PATH`. There is no option to point it elsewhere.
 
 2. Start the GUI with `-runCameras`:
 
@@ -254,34 +275,39 @@ There are two ways to run the cameras:
    ./ssl-vision-processor-gui -runCameras
    ```
 
-   It prints which vision_processor it runs, and exits straight away if it can't find one. A new configuration's
-   camera 0 is ready to go, on the first webcam (`/dev/video0`) once its driver is set to OPENCV on the Camera
-   Settings page.
+   It prints which ssl-vision-processor it runs, and exits straight away if it can't find one. A new configuration's
+   camera 0 has no camera selected, so it isn't started yet. Choose OPENCV as its driver on the Camera page and it
+   starts on the first webcam (`/dev/video0`).
 
-3. Camera Settings shows each vision_processor's state, its last lines of output, and a Restart button. Choosing the
-   number of cameras on the Camera Layout page adds or removes cameras to match, each with its own config file.
+3. The Camera page shows each ssl-vision-processor's state, its last lines of output, and a Restart button. Choosing the
+   number of cameras on the Layout page adds or removes cameras to match, each with its own config file.
 
 Each camera needs its own capture device. If two cameras name the same one, only the lower camera ID starts, and
-an alert says which. The GUI doesn't know about a vision_processor started some other way: if one already has the
+an alert says which. The GUI doesn't know about an ssl-vision-processor started some other way: if one already has the
 camera open, the GUI's copy says so in its output.
 
-Each vision_processor runs in its own folder, `~/.local/state/rcssl/vision-processor-gui/run/cam<id>`, so its debug
+Each ssl-vision-processor runs in its own folder, `~/.local/state/rcssl/vision-processor-gui/run/cam<id>`, so its debug
 files stay apart. Its snapshots go to its own folder in the image folder, `img/cam<id>`.
 
 ## Troubleshooting
 
 Check the GUI's Alerts page first; most alerts have a how-to. The printed log file has the details.
 
-| Problem                                      | Likely cause and fix                                                                                                                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `http server init failed` and it exits       | Something else is using the port, often another copy of the GUI. Stop it, or use another `-address`.                                                                                |
-| `no default config folder, set -configDir`   | `HOME` isn't set, as in some service environments. Set `-configDir`, `-logFile`, and `-imgDir`.                                                                                     |
-| Page doesn't load from another machine       | It allows this machine only: check the address it printed, or the service's [setting](#installing-the-package). Then the firewall, if it's on; see [Network setup](#network-setup). |
-| "This host doesn't answer to..."             | You're using a name the GUI doesn't know. Add it with `-allowHost`.                                                                                                                 |
-| Nothing is published                         | First run: save once. Then check the Alerts page.                                                                                                                                   |
-| Your old settings seem to be gone            | The GUI no longer reads `vision.yml` from the current folder. Pass `-configDir .` from that folder.                                                                                 |
-| `config_path: ... want a file name`          | `vision.yml` names a full path. Move the file to the config folder and use only its name.                                                                                           |
-| `-runCameras needs vision_processor on PATH` | Build vision_processor and add its folder to `PATH`; see [Cameras](#cameras).                                                                                                       |
+| Problem                                          | Likely cause and fix                                                                                                                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `can't open the GUI on …` and it exits           | Something else is using the port, often another copy of the GUI. Stop it, or use another `-address`.                                                                                                                    |
+| `no default config folder, set -configDir`       | `HOME` isn't set, as in some service environments. Set `-configDir`, `-logFile`, and `-imgDir`.                                                                                                                         |
+| Page doesn't load from another machine           | It allows this machine only: check the address it printed, or the service's [setting](#installing-the-package). Then the firewall, if it's on; see [Network setup](#network-setup).                                     |
+| "This host doesn't answer to..."                 | You're using a name the GUI doesn't know. Add it with `-allowHost`.                                                                                                                                                     |
+| Nothing is published                             | First run: save once. Then check the Alerts page.                                                                                                                                                                       |
+| Your old settings seem to be gone                | The GUI no longer reads `vision.yml` from the current folder. Pass `-configDir .` from that folder.                                                                                                                     |
+| `config_path: ... want a file name`              | `vision.yml` names a full path. Move the file to the config folder and use only its name.                                                                                                                               |
+| `-runCameras needs ssl-vision-processor on PATH` | Build ssl-vision-processor and add its folder to `PATH`; see [Cameras](#cameras).                                                                                                                                       |
+| "No camera selected"                             | A new configuration doesn't guess your camera. Choose its driver on the Camera page.                                                                                                                                    |
+| ssl-vision-processor keeps exiting               | Read its last output, on the Camera page. Usually the wrong driver, a device that's missing or already open in another program, or a driver the build doesn't include. A webcam needs OPENCV and its `/dev/video` path. |
+| Nothing heard from a camera                      | Check its ssl-vision-processor is running, on the same vision address, and on a network this machine uses; see [Network setup](#network-setup). The Alerts page says which sockets are silent.                          |
+| No video in Chromium or Firefox                  | They need the system's H.264 libraries; Google Chrome includes its own. See [Browser](#browser).                                                                                                                        |
+| "The same packets arrive on..."                  | Two of this machine's interfaces reach the same network. Leave only the field network's on, on the Network page.                                                                                                        |
 
 ## Upgrading
 

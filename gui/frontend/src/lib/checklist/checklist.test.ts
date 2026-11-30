@@ -49,16 +49,14 @@ function state(
     file: over.path ?? "vision.yml",
     firstRun: over.firstRun ?? false,
     revision: 1,
-    changes: Array.from(
-      { length: over.changes ?? 0 },
-      (_, i): Change => ({
-        path: `p${String(i)}`,
-        jsonPath: `p${String(i)}`,
-        before: null,
-        after: null,
-        section: "camera",
-      }),
-    ),
+    run: "a",
+    changes: Array.from({ length: over.changes ?? 0 }, (_, i): Change => ({
+      path: `p${String(i)}`,
+      jsonPath: `p${String(i)}`,
+      before: null,
+      after: null,
+      section: "camera",
+    })),
     cameras: over.cameras ?? [],
     localCameras: false,
   };
@@ -149,13 +147,33 @@ describe("automatic items", () => {
     expect(itemState("layout").status).toBe("done");
   });
 
+  it("a camera with no driver selected puts only its own row in attention", () => {
+    hostAlerts.list = [{ ...alert("camera_not_selected"), cameraId: 1 }];
+
+    const item = itemState("processors");
+    expect(item.status).toBe("attention");
+    expect(item.cameras?.map((c) => c.note?.key)).toEqual([
+      "notHeard",
+      "noCamera",
+    ]);
+  });
+
   it("a caution leaves its item done", () => {
-    hostAlerts.list = [
-      alert("loopback_multicast_off", "caution"),
-      alert("team_default_height", "caution"),
-    ];
+    hostAlerts.list = [alert("socket_problem", "caution")];
     expect(itemState("network").status).toBe("done");
+  });
+
+  it("teams stays to do while no heights are set", () => {
     expect(itemState("teams").status).toBe("done");
+
+    hostAlerts.list = [alert("team_default_height", "caution")];
+    expect(itemState("teams")).toMatchObject({
+      status: "todo",
+      note: { key: "noHeights" },
+    });
+
+    hostAlerts.list = [alert("team_default_height")];
+    expect(itemState("teams").status).toBe("attention");
   });
 
   it("a per-camera item with no cameras isn't done", () => {

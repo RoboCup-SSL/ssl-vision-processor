@@ -2,7 +2,7 @@
 #
 # What a new user does: run the release binary with no arguments on a machine
 # that has nothing else of ours, and check it works. Then the same with
-# -runCameras and a stand-in vision_processor. A first run publishes nothing
+# -runCameras and a stand-in ssl-vision-processor. A first run publishes nothing
 # on the network, so this is safe to run on any network.
 #
 # Usage: scripts/release-check.sh <binary> <expected version>
@@ -65,7 +65,7 @@ got=$(run "$work/version" -version)
 [ "$got" = "ssl-vision-processor-gui $version" ] || fail "-version printed: $got"
 [ -z "$(ls -A "$work/version")" ] || fail "-version created files"
 
-(run "$work/readme" -readme) | grep -q '^# vision_processor GUI' || fail "-readme didn't print the user guide"
+(run "$work/readme" -readme) | grep -q '^# SSL Vision Processor GUI' || fail "-readme didn't print the user guide"
 [ -z "$(ls -A "$work/readme")" ] || fail "-readme created files"
 
 port=$((20000 + RANDOM % 20000))
@@ -105,18 +105,18 @@ kill "$host_pid"
 wait "$host_pid" || fail "the host didn't exit cleanly on SIGTERM"
 host_pid=""
 
-# -runCameras finds vision_processor on PATH, and won't start without it.
+# -runCameras finds ssl-vision-processor on PATH, and won't start without it.
 if (run "$work/no-vp" -runCameras -address "127.0.0.1:$port") >"$work/no-vp.log" 2>&1; then
-	fail "-runCameras without vision_processor on PATH exited 0"
+	fail "-runCameras without ssl-vision-processor on PATH exited 0"
 fi
-grep -q 'vision_processor' "$work/no-vp.log" || fail "-runCameras without vision_processor didn't say why: $(cat "$work/no-vp.log")"
+grep -q 'ssl-vision-processor' "$work/no-vp.log" || fail "-runCameras without ssl-vision-processor didn't say why: $(cat "$work/no-vp.log")"
 
-# A stand-in vision_processor: it records its arguments, writes a snapshot and
+# A stand-in ssl-vision-processor: it records its arguments, writes a snapshot and
 # a debug dump as the real one does, relative to its working directory, and
 # runs until SIGTERM.
 fakebin="$work/bin"
 mkdir -p "$fakebin"
-cat >"$fakebin/vision_processor" <<'FAKE'
+cat >"$fakebin/ssl-vision-processor" <<'FAKE'
 #!/bin/sh
 echo "$@" >args
 : >img/0.raw.jpg
@@ -124,7 +124,7 @@ echo "$@" >args
 trap 'exit 0' TERM
 while :; do sleep 0.1; done
 FAKE
-chmod +x "$fakebin/vision_processor"
+chmod +x "$fakebin/ssl-vision-processor"
 
 home="$work/local"
 config="$home/.config/rcssl/vision-processor-gui"
@@ -137,14 +137,24 @@ wait_healthy "$work/local.log"
 grep -q '^ *config_path: cam0.yml$' "$config/vision.yml" || fail "camera 0 has no config_path under -runCameras"
 grep -qF "bot_heights_file: $config/robot-heights.yml" "$config/cam0.yml" ||
 	fail "cam0.yml doesn't name the height table by its full path"
-grep -qF "$fakebin/vision_processor" "$work/local.log" || fail "startup didn't print which vision_processor it runs"
+grep -qF "$fakebin/ssl-vision-processor" "$work/local.log" || fail "startup didn't print which ssl-vision-processor it runs"
+
+# A new config has no camera selected: nothing runs until a driver is chosen.
+curl -sf "http://127.0.0.1:$port/api/processes" | grep -q '"state":"no_camera"' ||
+	fail "a new config's camera isn't waiting for a driver"
+[ ! -e "$state/run/cam0/args" ] || fail "ssl-vision-processor ran with no camera selected"
+
+etag=$(curl -sfI -X GET "http://127.0.0.1:$port/api/config" | tr -d '\r' | sed -n 's/^[Ee][Tt]ag: //p')
+curl -sf -o /dev/null -X PATCH -H "If-Match: $etag" -H 'Content-Type: application/merge-patch+json' \
+	-d '{"defaults":{"camera":{"driver":"OPENCV"}}}' "http://127.0.0.1:$port/api/config" ||
+	fail "choosing a driver was refused"
 
 for _ in $(seq 1 100); do
 	[ -e "$state/run/cam0/args" ] && [ -e "$state/img/cam0/0.raw.jpg" ] && break
 	sleep 0.1
 done
 [ "$(cat "$state/run/cam0/args" 2>/dev/null)" = "$config/cam0.yml" ] ||
-	fail "vision_processor wasn't run with cam0.yml's full path: $(cat "$state/run/cam0/args" 2>/dev/null)"
+	fail "ssl-vision-processor wasn't run with cam0.yml's full path: $(cat "$state/run/cam0/args" 2>/dev/null)"
 [ -e "$state/img/cam0/0.raw.jpg" ] || fail "the snapshot didn't reach camera 0's image folder"
 [ -e "$state/run/cam0/.flat.1.png" ] || fail "the debug dump isn't in camera 0's own directory"
 [ -z "$(ls -A "$config" | grep -v '\.yml$')" ] || fail "something besides config files landed in the config folder: $(ls -A "$config")"

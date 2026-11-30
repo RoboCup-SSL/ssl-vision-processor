@@ -6,7 +6,7 @@ import { steady } from "./common";
 export const liveField = {
   heading: "Live Field",
   intro:
-    "Robots and balls as the vision_processors detect them, unfiltered, and as each autoref's tracker reports them. Autorefs appear as the host hears them on the tracker group.",
+    "Robots and balls as the ssl-vision-processors detect them, unfiltered, and as each autoref's tracker reports them. Autorefs appear as the host hears them on the tracker group.",
 
   waitingForField: "Waiting for the field geometry from the host…",
 
@@ -48,9 +48,9 @@ export const liveField = {
     rate: "Rate",
     processing: "Processing",
     processingHint:
-      "Capture to send, by the vision_processor's own clock. Age is since the host received the frame.",
+      "Capture to send, by the ssl-vision-processor's own clock. Age is since the host received the frame.",
     shown: "Shown",
-    none: "No vision_processor heard yet.",
+    none: "No ssl-vision-processor heard yet.",
     ms: (ms: number): string => `${steady(ms.toFixed(1), 5)} ms`,
   },
 

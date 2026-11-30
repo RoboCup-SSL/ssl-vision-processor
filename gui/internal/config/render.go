@@ -12,17 +12,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Render produces the config.yml vision_processor reads for camera c: the
+// Render produces the config.yml ssl-vision-processor reads for camera c: the
 // document's defaults with c's own config merged over, plus the values
 // derived from the document as a whole (cam_id, camera_amount, and the seed's
 // line_corners). sourcePath is named in the header comment.
 //
 // bot_heights_file is written as a path beside sourcePath, so absolute when
-// sourcePath is: vision_processor opens it from its working directory, which
+// sourcePath is: ssl-vision-processor opens it from its working directory, which
 // needn't be the config folder.
 //
-// This is the stand-in transport until vision_processor accepts config over
-// the network; vision_processor hot-reloads color/thresholds/tracking/debug
+// This is the stand-in transport until ssl-vision-processor accepts config over
+// the network; ssl-vision-processor hot-reloads color/thresholds/tracking/debug
 // from it and needs a restart for everything else.
 func Render(doc Document, c Camera, sourcePath string) ([]byte, error) {
 	merged := doc.Rendered(c)
@@ -118,7 +118,7 @@ func renderAll(doc Document, dir, sourcePath string) map[int]string {
 }
 
 // writeIfChanged writes data to path only if it differs from what's there,
-// so an unchanged render doesn't bump the mtime vision_processor polls.
+// so an unchanged render doesn't bump the mtime ssl-vision-processor polls.
 func writeIfChanged(path string, data []byte) (bool, error) {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
 		return false, nil
@@ -132,7 +132,7 @@ func writeIfChanged(path string, data []byte) (bool, error) {
 var errReadOnly = errors.New("file is read-only")
 
 // atomicWrite replaces path via a temp file and rename, so a reader (the
-// watcher, vision_processor's own reload) never sees a half-written file.
+// watcher, ssl-vision-processor's own reload) never sees a half-written file.
 // A rename replaces a file whatever its permissions, so a read-only file is
 // refused here instead.
 func atomicWrite(path string, data []byte) error {

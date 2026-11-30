@@ -1,5 +1,5 @@
 // Global, client-only UI preferences -- these control how this browser's UI
-// behaves, not anything vision_processor or config.yml cares about, so they
+// behaves, not anything ssl-vision-processor or config.yml cares about, so they
 // live in localStorage rather than going through any /api/config endpoint.
 // Same module-level $state pattern as color.svelte.ts's colorConfig; any
 // component can import `preferences` and both read it and bind: to it

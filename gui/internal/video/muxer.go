@@ -37,7 +37,7 @@ type output struct {
 }
 
 // muxer packages frames as fragmented MP4, one frame per segment, so a
-// segment is ready the moment its frame is. vision_processor stamps frames
+// segment is ready the moment its frame is. ssl-vision-processor stamps frames
 // at a nominal 30 fps whatever rate it really runs at, so timing comes from
 // arrival time instead.
 type muxer struct {

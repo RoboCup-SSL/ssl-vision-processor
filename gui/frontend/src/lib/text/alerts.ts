@@ -19,12 +19,13 @@ export const alerts = {
     layout: "Layout",
     geometry: "Geometry",
     network: "Network",
+    camera: "Camera",
   },
 
   renderFailed: (camera: string): string =>
     `Can't write camera ${camera}'s config.yml`,
   conflict: (camera: number): string =>
-    `Camera ID ${String(camera)} is sent by several vision_processors`,
+    `Camera ID ${String(camera)} is sent by several ssl-vision-processors`,
   heardFrom: (addresses: string[]): string =>
     `Heard from ${addresses.join(", ")}.`,
   uncovered: (camera: number, region: string): string =>
@@ -55,9 +56,17 @@ export const alerts = {
   colorDefaultHeight: (color: string): string =>
     `${color} robots would get a default robot height`,
   deviceConflict: (camera: number): string =>
-    `Camera ${String(camera)}'s vision_processor isn't started`,
+    `Camera ${String(camera)}'s ssl-vision-processor isn't started`,
   deviceConflictDetail: (conflict: string): string =>
     `${conflict.charAt(0).toUpperCase()}${conflict.slice(1)}.`,
+  cameraNotSelected: (camera: number): string =>
+    `Camera ${String(camera)} has no driver selected`,
+  cameraNotSelectedDetail:
+    "Its ssl-vision-processor can't run until you choose one.",
+  processCrashing: (camera: number, crashes: number): string =>
+    `Camera ${String(camera)}'s ssl-vision-processor keeps exiting (${String(crashes)} times in a row)`,
+  processCrashingDetail: (lastLine: string, exit: string): string =>
+    lastLine ? `Last output: ${lastLine}` : `It printed nothing; ${exit}.`,
   firstRun: "Not publishing until you save",
   firstRunDetail:
     "This is a new configuration. Check the field, then save it to start publishing on the network.",
@@ -72,9 +81,13 @@ export const alerts = {
     video: (camera: number): string =>
       `Camera ${String(camera)}'s video is coming from several senders`,
   },
+  duplicates: (interfaces: string[]): string =>
+    `The same packets arrive on ${interfaces.join(" and ")}`,
+  duplicatesDetail: (streams: string[], senders: string[]): string =>
+    `Each is heard more than once: ${streams.join(", ")}, from ${senders.join(", ")}.`,
   loopback: (iface: string): string => `Multicast is off on ${iface}`,
   loopbackDetail:
-    "Only matters when programs on this machine talk over loopback.",
+    "No network is in use either, so programs on this machine can't hear each other.",
 
   // Titles for the host's per-camera warning codes (gui/internal/config's
   // status.go). The host's own message is the detail. Unlisted codes show

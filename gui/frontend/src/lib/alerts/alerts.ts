@@ -160,6 +160,26 @@ function present(a: HostAlert): Alert {
         detail: text.deviceConflictDetail(str("conflict")),
         actions: [howTo("device-conflict")],
       };
+    case "camera_not_selected":
+      return {
+        ...base,
+        title: text.cameraNotSelected(a.cameraId ?? 0),
+        detail: text.cameraNotSelectedDetail,
+        actions: [
+          howTo("camera-not-selected"),
+          page(text.pages.camera, a.cameraId, "camera"),
+        ],
+      };
+    case "process_crashing":
+      return {
+        ...base,
+        title: text.processCrashing(a.cameraId ?? 0, Number(p["crashes"])),
+        detail: text.processCrashingDetail(str("lastLine"), str("exit")),
+        actions: [
+          howTo("process-crashing"),
+          page(text.pages.camera, a.cameraId, "camera"),
+        ],
+      };
     case "first_run_not_publishing":
       return {
         ...base,
@@ -212,6 +232,19 @@ function present(a: HostAlert): Alert {
           ...(kind in titles
             ? [howTo(`sender-conflict-${kind}` as DocId)]
             : []),
+          page(text.pages.network, undefined, "network"),
+        ],
+      };
+    }
+    case "duplicate_packets": {
+      const list = (key: string) => (p[key] as string[] | undefined) ?? [];
+
+      return {
+        ...base,
+        title: text.duplicates(list("interfaces")),
+        detail: text.duplicatesDetail(list("streams"), list("senders")),
+        actions: [
+          howTo("duplicate-packets"),
           page(text.pages.network, undefined, "network"),
         ],
       };

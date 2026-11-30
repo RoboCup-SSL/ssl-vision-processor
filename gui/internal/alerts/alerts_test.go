@@ -24,6 +24,7 @@ func healthy() (config.Document, config.State, Network) {
 		Sources:           []detections.Source{{CameraID: 0, Address: "10.0.0.1", Receiving: true}, {CameraID: 1, Address: "10.0.0.2", Receiving: true}},
 		Referee:           referee.State{Heard: &now, Yellow: referee.Team{Name: "A"}, Blue: referee.Team{Name: "B"}, Heights: map[string]float64{"A": 150, "B": 140}},
 		LoopbackMulticast: true,
+		Networked:         true,
 	}
 }
 
@@ -73,9 +74,33 @@ func TestCollect(t *testing.T) {
 		"socket problem": {func(_ *config.Document, _ *config.State, n *Network) {
 			n.Vision.Problem = "no usable network interface"
 		}, "socket-vision", "socket_problem/error"},
-		"vision silent": {func(_ *config.Document, _ *config.State, n *Network) {
+		"vision never heard": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Vision.Receiving = false
+		}, "silent-vision", "socket_silent/caution"},
+		"vision went silent": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Vision.Receiving = false
+			n.Vision.LastHeard = n.Referee.Heard
+		}, "silent-vision", "socket_silent/warning"},
+		"vision never heard on a competition field": {func(d *config.Document, _ *config.State, n *Network) {
+			d.CompetitionField = true
 			n.Vision.Receiving = false
 		}, "silent-vision", "socket_silent/warning"},
+		"vision never heard though one runs here": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Vision.Receiving = false
+			n.Processes = []supervisor.Status{{State: supervisor.StateRunning}}
+		}, "silent-vision", "socket_silent/warning"},
+		"no height, no game controller heard": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Referee.Heard = nil
+			n.Referee.Yellow.Name = ""
+		}, "team-height-yellow", "team_default_height/caution"},
+		"no height, game controller heard": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Referee.Yellow.Name = ""
+		}, "team-height-yellow", "team_default_height/warning"},
+		"half-entered height, no game controller heard": {func(d *config.Document, _ *config.State, n *Network) {
+			n.Referee.Heard = nil
+			n.Referee.Yellow.Name = ""
+			d.Teams = &config.Teams{ByColor: &config.ColorOverrides{Yellow: &config.TeamOverride{}}}
+		}, "team-height-yellow", "team_default_height/warning"},
 		"gc silent on a competition field": {func(d *config.Document, _ *config.State, n *Network) {
 			d.CompetitionField = true
 			n.GC.Receiving = false
@@ -92,6 +117,21 @@ func TestCollect(t *testing.T) {
 				{CameraID: 1, State: supervisor.StateConflict, Conflict: "camera 0 already uses OPENCV /dev/video0"},
 			}
 		}, "device-1", "device_conflict/error"},
+		"no camera chosen": {func(d *config.Document, _ *config.State, _ *Network) {
+			d.Cameras[1].ConfigPath = "cam1.yml"
+			d.Cameras[1].Config = noCamera
+		}, "no-camera-1", "camera_not_selected/warning"},
+		"no camera chosen on a competition field": {func(d *config.Document, _ *config.State, n *Network) {
+			d.CompetitionField = true
+			d.Cameras[1].Config = noCamera
+			n.Sources = n.Sources[:1]
+		}, "no-camera-1", "camera_not_selected/error"},
+		"crash loop": {func(_ *config.Document, _ *config.State, n *Network) {
+			n.Processes = []supervisor.Status{{
+				CameraID: 0, State: supervisor.StateWaiting, Crashes: 2, LastExit: "exit status 1",
+				Output: []string{"opening /dev/video0", "VIDIOC_REQBUFS: Device or resource busy", ""},
+			}}
+		}, "crashing-0", "process_crashing/error"},
 		"heights unreadable": {func(_ *config.Document, _ *config.State, n *Network) {
 			n.Referee.HeightsError = "no such file"
 		}, "heights-unreadable", "heights_unreadable/warning"},
@@ -122,10 +162,16 @@ func TestCollect(t *testing.T) {
 				{Address: "10.0.0.1:50000"}, {Address: "10.0.0.2:50000"},
 			}}}
 		}, "sender-video-camera 1 video", "sender_conflict/error"},
+		"packets on two interfaces": {func(_ *config.Document, _ *config.State, n *Network) {
+			both := []string{"eth0", "eth1"}
+			n.Vision.Duplicates = []multicast.Duplicate{{Address: "10.0.0.1:10006", Interfaces: both}, {Address: "10.0.0.2:10006", Interfaces: both}}
+			n.VideoDuplicates = map[int][]multicast.Duplicate{0: {{Address: "10.0.0.1:50000", Interfaces: both}}}
+		}, "duplicates-eth0-eth1", "duplicate_packets/warning"},
 		"loopback": {func(_ *config.Document, _ *config.State, n *Network) {
 			n.LoopbackMulticast = false
+			n.Networked = false
 			n.Loopback = "lo"
-		}, "loopback-multicast", "loopback_multicast_off/caution"},
+		}, "loopback-multicast", "loopback_multicast_off/warning"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			doc, state, net := healthy()
@@ -239,5 +285,65 @@ func TestSenderConflictSeverity(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// One failed start can be a slow device; two in a row is a loop worth an
+// alert, and its last output line usually says why.
+func TestCrashingProcessNeedsTwoFailuresAndQuotesTheLastLine(t *testing.T) {
+	doc, state, net := healthy()
+
+	net.Processes = []supervisor.Status{{CameraID: 0, State: supervisor.StateWaiting, Crashes: 1, Output: []string{"bad"}}}
+	for _, a := range Collect(doc, state, net) {
+		if a.Code == CodeProcessCrashing {
+			t.Fatalf("one crash raised %v", a)
+		}
+	}
+
+	net.Processes[0].Crashes = 3
+	net.Processes[0].Output = []string{"opening", "  no such device  ", " "}
+
+	for _, a := range Collect(doc, state, net) {
+		if a.Code == CodeProcessCrashing {
+			if a.Params["lastLine"] != "no such device" || a.Params["crashes"] != 3 {
+				t.Errorf("params = %v", a.Params)
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("three crashes in a row raised no process_crashing alert")
+}
+
+var noCamera = config.Settings{"camera": map[string]any{"driver": config.DriverNone}}
+
+// A camera whose config the host doesn't write has its own; sending, it has a
+// driver, whatever this document says.
+func TestNoCameraChosenIsFineForAnExternalCameraThatSends(t *testing.T) {
+	doc, state, net := healthy()
+	doc.Cameras[1].Config = noCamera
+
+	if got := Collect(doc, state, net); len(got) != 0 {
+		t.Errorf("Collect = %+v, want nothing", got)
+	}
+}
+
+// A camera held for having no driver isn't also crash-looping.
+func TestNoCameraChosenIsNotCrashing(t *testing.T) {
+	doc, state, net := healthy()
+	net.Processes = []supervisor.Status{{CameraID: 0, State: supervisor.StateNoCamera, Crashes: 5}}
+
+	if got := Collect(doc, state, net); len(got) != 0 {
+		t.Errorf("Collect = %+v, want nothing", got)
+	}
+}
+
+func TestLoopbackMulticastOffIsFineWithANetwork(t *testing.T) {
+	doc, state, net := healthy()
+	net.LoopbackMulticast = false
+
+	if got := Collect(doc, state, net); len(got) != 0 {
+		t.Errorf("Collect = %+v, want nothing", got)
 	}
 }

@@ -15,7 +15,7 @@ export type Color = "yellow" | "blue";
 export const COLORS: Color[] = ["yellow", "blue"];
 
 // The GUI's robot height for a team or color with nothing set, in mm: the
-// Division A limit. vision_processor's own fallback is its table's mean.
+// Division A limit. ssl-vision-processor's own fallback is its table's mean.
 export const DEFAULT_ROBOT_HEIGHT = 150;
 
 // Issues that only mean the default height applies, as opposed to a choice
@@ -95,7 +95,7 @@ function setChoice(slot: Slot, value: TeamOverride | undefined): void {
 }
 
 // On: no choice, so the height comes from the table (by game controller
-// name) or vision_processor's default. Off: a choice, starting as a custom
+// name) or ssl-vision-processor's default. Off: a choice, starting as a custom
 // height not entered yet.
 export function setFromTable(slot: Slot, on: boolean): void {
   setChoice(slot, on ? undefined : (choice(slot) ?? {}));
@@ -111,17 +111,14 @@ export function setCustomHeight(slot: Slot, height: number): void {
   setChoice(slot, { height });
 }
 
-// Why a color's robots would get vision_processor's default height, or null
+// Why a color's robots would get ssl-vision-processor's default height, or null
 // if they have a known one:
 //   notInTable: the game controller's team isn't in the table, no choice
 //   noHeight: no game controller team and no choice for the color
 //   customMissing: a custom height chosen but not entered yet
 //   unsaved: a choice not written to disk yet
 export type HeightIssue =
-  | "notInTable"
-  | "noHeight"
-  | "customMissing"
-  | "unsaved";
+  "notInTable" | "noHeight" | "customMissing" | "unsaved";
 
 // Decided by the host (gui/internal/alerts' HeightIssue), which raises a
 // team_default_height alert per affected color.

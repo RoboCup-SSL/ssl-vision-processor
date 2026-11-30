@@ -115,7 +115,7 @@
     max-width: 20rem;
     height: auto;
     aspect-ratio: 1;
-    background: #0a5c2e;
+    background: var(--field-green);
     border-radius: 4px;
   }
 

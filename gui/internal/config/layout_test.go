@@ -287,7 +287,7 @@ func TestHalfFieldNeedsTwoRegions(t *testing.T) {
 		t.Error("HalfField() = false")
 	}
 
-	// GUI-only: never rendered for vision_processor.
+	// GUI-only: never rendered for ssl-vision-processor.
 	data, err := Render(doc, doc.Cameras[0], "vision.yml")
 	if err != nil {
 		t.Fatal(err)

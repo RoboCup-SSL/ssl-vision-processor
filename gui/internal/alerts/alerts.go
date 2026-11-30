@@ -7,8 +7,10 @@ package alerts
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/config"
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/detections"
@@ -40,7 +42,14 @@ const (
 	CodeSenderConflict    = "sender_conflict"
 	CodeFirstRun          = "first_run_not_publishing"
 	CodeDeviceConflict    = "device_conflict"
+	CodeProcessCrashing   = "process_crashing"
+	CodeCameraNotSelected = "camera_not_selected"
+	CodeDuplicatePackets  = "duplicate_packets"
 )
+
+// crashingAfter is how many failed runs in a row make a supervised
+// ssl-vision-processor's crashes an alert: one can be a slow device, two is a loop.
+const crashingAfter = 2
 
 // Alert is one problem.
 type Alert struct {
@@ -72,7 +81,8 @@ func Codes() []string {
 	codes := append([]string{
 		CodeRenderFailed, CodeCameraIDConflict, CodeRegionUncovered, CodeCameraUnplaced, CodeFileChanged,
 		CodeSocketProblem, CodeSocketSilent, CodeHeightsUnreadable, CodeTeamDefaultHeight, CodeLoopbackMulticast,
-		CodeSenderConflict, CodeFirstRun, CodeDeviceConflict,
+		CodeSenderConflict, CodeFirstRun, CodeDeviceConflict, CodeProcessCrashing,
+		CodeCameraNotSelected, CodeDuplicatePackets,
 	}, config.WarningCodes...)
 
 	slices.Sort(codes)
@@ -80,7 +90,7 @@ func Codes() []string {
 	return codes
 }
 
-// Network is what the host's sockets report, and the vision_processors it
+// Network is what the host's sockets report, and the ssl-vision-processors it
 // runs itself.
 type Network struct {
 	Vision            multicast.Status
@@ -90,15 +100,20 @@ type Network struct {
 	Referee           referee.State
 	Loopback          string
 	LoopbackMulticast bool
+	// Networked is whether any interface besides loopback is in use.
+	Networked bool
+	// VideoDuplicates are, by camera, senders of its video heard on several
+	// interfaces; the other sockets' are in their Status.
+	VideoDuplicates map[int][]multicast.Duplicate
 	// Conflicts are things claimed by more senders than they should be.
 	Conflicts []peers.Conflict
-	// Processes are the host's own vision_processors (-runCameras).
+	// Processes are the host's own ssl-vision-processors (-runCameras).
 	Processes []supervisor.Status
 }
 
 // conflictSeverity is how serious each kind of sender conflict is: a second
-// calibration or field geometry source changes what every vision_processor
-// uses, and two vision_processors announcing one instance name can't be told
+// calibration or field geometry source changes what every ssl-vision-processor
+// uses, and two ssl-vision-processors announcing one instance name can't be told
 // apart to configure; two game controllers or video streams only confuse what's shown, in
 // a lab. On a competition field Collect raises those to errors too: a match
 // can't run with two game controllers, and setup needs every camera's video.
@@ -125,6 +140,16 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 	}
 
 	for _, p := range net.Processes {
+		held := p.State == supervisor.StateConflict || p.State == supervisor.StateNoCamera
+		if !held && p.Crashes >= crashingAfter {
+			last := LastLine(p.Output)
+			add(Alert{
+				ID: "crashing-" + strconv.Itoa(p.CameraID), Code: CodeProcessCrashing, Severity: Error, CameraID: ptr(p.CameraID),
+				Params:  map[string]any{"crashes": p.Crashes, "exit": p.LastExit, "lastLine": last},
+				Message: fmt.Sprintf("Camera %d's ssl-vision-processor keeps exiting (%d times in a row, %s): %s", p.CameraID, p.Crashes, p.LastExit, last),
+			})
+		}
+
 		if p.State != supervisor.StateConflict {
 			continue
 		}
@@ -132,7 +157,30 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 		add(Alert{
 			ID: "device-" + strconv.Itoa(p.CameraID), Code: CodeDeviceConflict, Severity: Error, CameraID: ptr(p.CameraID),
 			Params:  map[string]any{"conflict": p.Conflict},
-			Message: fmt.Sprintf("Camera %d's vision_processor isn't started: %s.", p.CameraID, p.Conflict),
+			Message: fmt.Sprintf("Camera %d's ssl-vision-processor isn't started: %s.", p.CameraID, p.Conflict),
+		})
+	}
+
+	for _, c := range doc.Cameras {
+		driver, _ := doc.CaptureDevice(c)
+		if driver != config.DriverNone {
+			continue
+		}
+
+		// A camera the host writes no config for has its own; if it's
+		// sending, it has a driver, whatever this document says.
+		if c.ConfigPath == "" && len(receivingAddresses(net.Sources, c.CameraID)) > 0 {
+			continue
+		}
+
+		severity := Warning
+		if doc.CompetitionField {
+			severity = Error
+		}
+
+		add(Alert{
+			ID: "no-camera-" + strconv.Itoa(c.CameraID), Code: CodeCameraNotSelected, Severity: severity, CameraID: ptr(c.CameraID),
+			Message: fmt.Sprintf("Camera %d has no camera driver chosen, so its ssl-vision-processor can't run.", c.CameraID),
 		})
 	}
 
@@ -220,8 +268,13 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 			}
 
 			severity := Warning
-			if socket.kind == "gc" {
+
+			switch {
+			case socket.kind == "gc":
 				severity = Error
+			case socket.status.LastHeard == nil && !doc.CompetitionField && !running(net.Processes):
+				// A lab where no ssl-vision-processor has been started yet.
+				severity = Caution
 			}
 
 			params["everHeard"] = socket.status.LastHeard != nil
@@ -246,15 +299,21 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 			}
 
 			severity := Warning
-			if doc.CompetitionField {
+
+			switch {
+			case doc.CompetitionField:
 				severity = Error
+			case issue == IssueNoHeight && net.Referee.Heard == nil:
+				// Nothing set, and no game controller to name a team: a lab
+				// may never need it.
+				severity = Caution
 			}
 
 			team := teamName(net, color)
 			add(Alert{
 				ID: "team-height-" + color, Code: CodeTeamDefaultHeight, Severity: severity,
 				Params:  map[string]any{"color": color, "team": team, "issue": issue},
-				Message: fmt.Sprintf("The %s team's robots get vision_processor's default height: %s.", color, issueText[issue]),
+				Message: fmt.Sprintf("The %s team's robots get ssl-vision-processor's default height: %s.", color, issueText[issue]),
 			})
 		}
 	}
@@ -278,11 +337,20 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 		})
 	}
 
-	if !net.LoopbackMulticast {
+	for _, d := range duplicates(net) {
 		add(Alert{
-			ID: "loopback-multicast", Code: CodeLoopbackMulticast, Severity: Caution,
+			ID: "duplicates-" + strings.Join(d.interfaces, "-"), Code: CodeDuplicatePackets, Severity: Warning,
+			Params:  map[string]any{"interfaces": d.interfaces, "streams": d.streams, "senders": d.senders},
+			Message: fmt.Sprintf("Packets arrive on %v at once, so each is heard more than once (%v from %v).", d.interfaces, d.streams, d.senders),
+		})
+	}
+
+	// With a network, programs on this machine hear each other through it.
+	if !net.LoopbackMulticast && !net.Networked {
+		add(Alert{
+			ID: "loopback-multicast", Code: CodeLoopbackMulticast, Severity: Warning,
 			Params:  map[string]any{"interface": net.Loopback},
-			Message: fmt.Sprintf("Multicast is off on %s, so vision_processor on this machine can't be heard here.", net.Loopback),
+			Message: fmt.Sprintf("Multicast is off on %s and no network is in use, so programs on this machine can't hear each other.", net.Loopback),
 		})
 	}
 
@@ -292,7 +360,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 	return out
 }
 
-// Height issues: why a color's robots would get vision_processor's default
+// Height issues: why a color's robots would get ssl-vision-processor's default
 // height.
 const (
 	IssueNotInTable    = "notInTable"    // the game controller's team isn't in the table, no choice
@@ -308,7 +376,7 @@ var issueText = map[string]string{
 	IssueUnsaved:       "the height choice isn't saved yet",
 }
 
-// HeightIssue is why color's robots would get vision_processor's default
+// HeightIssue is why color's robots would get ssl-vision-processor's default
 // height, or "" if they have a known one.
 func HeightIssue(doc config.Document, state config.State, net Network, color string) string {
 	team := teamName(net, color)
@@ -414,3 +482,69 @@ func sortedKeys(m map[int]string) []int {
 }
 
 func ptr(v int) *int { return &v }
+
+// LastLine is the last non-blank line of a process's output: usually why it
+// exited.
+func LastLine(output []string) string {
+	for i := len(output) - 1; i >= 0; i-- {
+		if line := strings.TrimSpace(output[i]); line != "" {
+			return line
+		}
+	}
+
+	return ""
+}
+
+// running is whether the host is running any ssl-vision-processor itself: one
+// announces itself every second, so silence then is a fault.
+func running(processes []supervisor.Status) bool {
+	return slices.ContainsFunc(processes, func(p supervisor.Status) bool { return p.State == supervisor.StateRunning })
+}
+
+// duplicate is everything arriving on one set of interfaces at once.
+type duplicate struct {
+	interfaces []string
+	streams    []string // "vision", "gc", "tracker", "camera 0 video"
+	senders    []string
+}
+
+// duplicates groups every socket's duplicates by the interfaces involved: one
+// wiring mistake is one alert, however many senders it doubles.
+func duplicates(net Network) []*duplicate {
+	byInterfaces := map[string]*duplicate{}
+
+	record := func(stream string, found []multicast.Duplicate) {
+		for _, f := range found {
+			key := strings.Join(f.Interfaces, " ")
+
+			d := byInterfaces[key]
+			if d == nil {
+				d = &duplicate{interfaces: f.Interfaces}
+				byInterfaces[key] = d
+			}
+
+			if !slices.Contains(d.streams, stream) {
+				d.streams = append(d.streams, stream)
+			}
+
+			if !slices.Contains(d.senders, f.Address) {
+				d.senders = append(d.senders, f.Address)
+			}
+		}
+	}
+
+	record("vision", net.Vision.Duplicates)
+	record("gc", net.GC.Duplicates)
+	record("tracker", net.Tracker.Duplicates)
+
+	for _, id := range slices.Sorted(maps.Keys(net.VideoDuplicates)) {
+		record(fmt.Sprintf("camera %d video", id), net.VideoDuplicates[id])
+	}
+
+	out := []*duplicate{}
+	for _, key := range slices.Sorted(maps.Keys(byInterfaces)) {
+		out = append(out, byInterfaces[key])
+	}
+
+	return out
+}

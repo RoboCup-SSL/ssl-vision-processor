@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    # v2.0-alpha is the integration branch until it merges to master.
+    branches: [master, v2.0-alpha]
   pull_request:
 
 # A second push to the same PR makes the first run's result irrelevant.
@@ -21,14 +22,14 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Build all targets
         run: |
           nix develop --command bash -c '
             cmake -B build .
-            make -C build -j"$(nproc)" vision_processor geometry_benchmark blob_benchmark
+            make -C build -j"$(nproc)" ssl-vision-processor geometry_benchmark blob_benchmark
           '
 
   build-apt:
@@ -53,7 +54,7 @@ jobs:
       - name: Build all targets
         run: |
           cmake -B build .
-          make -C build -j"$(nproc)" vision_processor geometry_benchmark blob_benchmark
+          make -C build -j"$(nproc)" ssl-vision-processor geometry_benchmark blob_benchmark
 
   gui-go:
     name: Go (gui)
@@ -67,8 +68,8 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       # The socket tests send real multicast over loopback, which Ubuntu
       # ships with multicast off. They fail rather than skip under CI, so a
@@ -76,16 +77,23 @@ jobs:
       - name: Enable loopback multicast
         run: sudo scripts/lo-multicast.sh on
 
-      - name: Format, vet, build, test
+      - name: Format, vet, lint, build, test
         run: |
           nix develop --command bash -c '
             cd gui
             make fmt-check
             make vet
+            make lint
             make build
             make go-test
             make generate-check
           '
+
+      # Reported, not enforced: a new advisory shouldn't fail an unrelated
+      # PR. Read it before tagging a release.
+      - name: Known vulnerabilities
+        continue-on-error: true
+        run: nix develop --command bash -c 'cd gui && make vulncheck'
 
   gui-apt:
     name: Go and frontend (gui, Ubuntu 24.04, no nix)
@@ -119,7 +127,7 @@ jobs:
       # Ubuntu doesn't package buf. Keep the version in step with the flake's
       # (nix develop -c buf --version) and gui/DEVELOPMENT.md.
       - name: Install buf
-        run: go install github.com/bufbuild/buf/cmd/buf@v1.72.0
+        run: go install github.com/bufbuild/buf/cmd/buf@v1.75.0
 
       - name: Enable loopback multicast
         run: sudo scripts/lo-multicast.sh on
@@ -144,8 +152,8 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       # A first run publishes nothing, so this can't disturb anything.
       - name: Build it and run it as a new user would
@@ -163,8 +171,8 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Build
         run: nix develop --command bash -c 'cd gui && make deb'
@@ -189,8 +197,8 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Lint, check, build
         run: |
@@ -211,8 +219,8 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       - name: Smoke tests
         run: |

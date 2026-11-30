@@ -13,7 +13,7 @@
   } from "../network.svelte";
 
   // Which interfaces the GUI host's own sockets use. Host only: interface
-  // names mean nothing on another machine, and vision_processor always uses
+  // names mean nothing on another machine, and ssl-vision-processor always uses
   // the system's default route.
   let selection = $derived(interfaceSelection());
   let ifaces = $derived(network.state?.interfaces ?? []);
@@ -31,7 +31,7 @@
         return {
           name: i.name,
           detail: detail(i.address, i.autoReason),
-          checked: i.autoUse,
+          checked: i.used,
           disabled: true,
         };
       }
@@ -50,14 +50,12 @@
       ? []
       : selection.skip
           .filter((name) => !ifaces.some((i) => i.name === name))
-          .map(
-            (name): Row => ({
-              name,
-              detail: detail(undefined, "not present"),
-              checked: false,
-              disabled: false,
-            }),
-          );
+          .map((name): Row => ({
+            name,
+            detail: detail(undefined, "not present"),
+            checked: false,
+            disabled: false,
+          }));
 
     return [...present, ...missing];
   });
@@ -80,7 +78,7 @@
     // the switch itself changes nothing.
     const skip =
       !auto && selection.skip.length === 0
-        ? ifaces.filter((i) => i.usable && !i.autoUse).map((i) => i.name)
+        ? ifaces.filter((i) => i.usable && !i.used).map((i) => i.name)
         : selection.skip;
 
     writeInterfaces(auto, skip);
@@ -93,8 +91,11 @@
     writeInterfaces(false, skip);
   }
 
+  // Only matters with no network in use, as in the host's alert.
   let loopbackOff = $derived(
-    network.state !== null && !network.state.loopbackMulticast,
+    network.state !== null &&
+      !network.state.loopbackMulticast &&
+      !ifaces.some((i) => i.used && i.autoReason !== "loopback"),
   );
 </script>
 

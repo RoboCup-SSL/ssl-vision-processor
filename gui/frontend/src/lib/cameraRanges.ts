@@ -1,7 +1,7 @@
 // Slider ranges for the Camera Settings tab.
 //
 // PLACEHOLDERS. A camera's real limits are only known to whoever can talk to
-// it: the vision_processor, through its SDK or V4L2. Once it reports them
+// it: the ssl-vision-processor, through its SDK or V4L2. Once it reports them
 // over the network (SSL_VPConfig), these become fallbacks. The number box next
 // to each slider takes any value, so a range here never limits a setting.
 //
@@ -11,7 +11,7 @@
 // exposure_time_absolute unit.
 //
 // OPENCV's other ranges use the team's UC70 dev webcam (v4l2-ctl
-// --list-ctrls), in the units vision_processor's OpenCV driver actually
+// --list-ctrls), in the units ssl-vision-processor's OpenCV driver actually
 // sends (src/driver/opencvdriver.cpp):
 //   - gain: sent as is. The UC70 takes 0-8.
 //   - gamma: sent as is, where V4L2 means gamma × 100. The UC70 takes
@@ -21,7 +21,7 @@
 //   - exposure: ms, in the 20 µs steps of the AVT shutter timebase.
 //   - gain, white balance: raw registers, IIDC's 12-bit value field.
 //   - gamma: below 1 turns on the camera's lookup table (0.45 on AVT).
-import type { Driver } from "./cameraSettings.svelte";
+import type { CameraDriver } from "./cameraSettings.svelte";
 
 export interface Range {
   // In display units: what the slider and number box show.
@@ -42,7 +42,7 @@ export interface CameraRanges {
   whiteBalance: Range;
 }
 
-export const CAMERA_RANGES: Record<Driver, CameraRanges> = {
+export const CAMERA_RANGES: Record<CameraDriver, CameraRanges> = {
   SPINNAKER: {
     exposure: {
       min: 10,
