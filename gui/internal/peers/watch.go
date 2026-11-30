@@ -11,10 +11,10 @@ import (
 
 // What a Watch watches.
 const (
-	KindCalibration = "calibration" // a camera's calibration, from vision_processors
+	KindCalibration = "calibration" // a camera's calibration, from ssl-vision-processors
 	KindDetections  = "detections"  // a camera's detection frames
 	KindGeometry    = "geometry"    // the field geometry this host publishes
-	KindInstance    = "instance"    // a vision_processor's announced instance name
+	KindInstance    = "instance"    // an ssl-vision-processor's announced instance name
 	KindReferee     = "referee"     // game controller referee messages
 	KindVideo       = "video"       // a camera's RTP stream
 )

@@ -5,7 +5,7 @@ export const wizard = {
   start: "Start from a regulation field, or configure a custom one.",
   // Shown above start on a first run.
   welcome:
-    "Welcome. This sets up the field vision_processor measures against. Nothing goes out on the network until you save.",
+    "Welcome. This sets up the field ssl-vision-processor measures against. Nothing goes out on the network until you save.",
   markings: "Which markings does this field have?",
   review: "Review, then apply to put these values live on the field.",
   // `backticks` show as code.

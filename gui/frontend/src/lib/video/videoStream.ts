@@ -20,7 +20,7 @@ export interface StreamStatus {
   active: boolean;
   receiving: boolean;
   packets: number;
-  // The rate frames arrive from vision_processor over the last 200 ms, not
+  // The rate frames arrive from ssl-vision-processor over the last 200 ms, not
   // what this player shows (keyframes mode shows about one a second).
   fps: number;
   source?: string;

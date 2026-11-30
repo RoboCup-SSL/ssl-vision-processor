@@ -14,12 +14,12 @@
      limitations under the License.
  */
 
-/* Dumps a Spinnaker camera's GenICam node maps as JSON, together with the pixel format vision_processor's
+/* Dumps a Spinnaker camera's GenICam node maps as JSON, together with the pixel format ssl-vision-processor's
  * Spinnaker driver selects on it (see src/driver/spinnakerfeatures.h).
  *
  * Strictly read-only: it never writes a node or executes a command, so it is safe to run against
  * shared (e.g. league) cameras. It does not start acquisition. A GigE camera can only be opened by
- * one process, so stop vision_processor first. */
+ * one process, so stop ssl-vision-processor first. */
 
 #include <algorithm>
 #include <charconv>
@@ -457,7 +457,7 @@ static int dumpCamera(JsonWriter& json, Spinnaker::CameraPtr& cam, const std::st
 	writeNodeMap(json, cam->GetNodeMap(), all);
 	json.endObject();
 
-	json.key("vision_processor");
+	json.key("ssl-vision-processor");
 	writeDriverView(json, cam->GetNodeMap());
 	json.endObject();
 

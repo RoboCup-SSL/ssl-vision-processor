@@ -1,8 +1,8 @@
 name: CV package
 
-# vision_processor's .deb, for each Ubuntu LTS. Its own workflow, so it runs
+# ssl-vision-processor's .deb, for each Ubuntu LTS. Its own workflow, so it runs
 # only when what goes into the package changes: each run builds three Docker
-# images from scratch, vision_processor three times, and checks each package
+# images from scratch, ssl-vision-processor three times, and checks each package
 # under systemd. The release workflow builds and checks them again for a tag.
 on:
   push:

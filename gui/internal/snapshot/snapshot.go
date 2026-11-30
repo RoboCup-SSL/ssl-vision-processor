@@ -1,7 +1,7 @@
 // Package snapshot serves the debug images the C++ vision processor writes to
 // disk as <cam_id>.<view>.{jpg,png}, via tmp-then-rename so reads never see a
 // torn frame. They're in the image directory itself, or in its cam<id>
-// folder for a vision_processor the host runs (-runCameras).
+// folder for an ssl-vision-processor the host runs (-runCameras).
 //
 // This assumes the Go host and the vision processor share a filesystem, which
 // only holds for a single-host setup; it does not work for a remote instance.
@@ -36,7 +36,7 @@ type Entry struct {
 // camFolder matches a camera's own folder in the image directory.
 var camFolder = regexp.MustCompile(`^cam\d+$`)
 
-// List is the debug images vision_processor has written to dir (-imgDir) and
+// List is the debug images ssl-vision-processor has written to dir (-imgDir) and
 // its cam<id> folders, one entry per camera and view, sorted. A missing dir
 // has none.
 func List(dir string) ([]Entry, error) {

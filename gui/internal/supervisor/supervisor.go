@@ -1,7 +1,7 @@
-// Package supervisor runs a vision_processor for each local camera (one with
+// Package supervisor runs an ssl-vision-processor for each local camera (one with
 // a config_path) and restarts it when a setting it reads only at startup
 // changes. Settings it hot-reloads reach it through the regenerated
-// config.yml alone. A stand-in until vision_processor accepts config over
+// config.yml alone. A stand-in until ssl-vision-processor accepts config over
 // the network.
 package supervisor
 
@@ -26,10 +26,10 @@ import (
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/config"
 )
 
-// ErrNotSupervised means no supervised vision_processor runs that camera.
-var ErrNotSupervised = errors.New("no supervised vision_processor for this camera")
+// ErrNotSupervised means no supervised ssl-vision-processor runs that camera.
+var ErrNotSupervised = errors.New("no supervised ssl-vision-processor for this camera")
 
-// ErrHeld means the camera's vision_processor is held back: see
+// ErrHeld means the camera's ssl-vision-processor is held back: see
 // Status.Conflict.
 var ErrHeld = errors.New("held back: another camera uses its device")
 
@@ -47,7 +47,7 @@ const (
 	StateNoCamera   = "no_camera" // not started: no camera driver chosen
 )
 
-// Status is one supervised vision_processor.
+// Status is one supervised ssl-vision-processor.
 type Status struct {
 	CameraID   int    `json:"cameraId"`
 	ConfigPath string `json:"configPath"`
@@ -73,17 +73,17 @@ type Status struct {
 
 // Options configures a Supervisor. Zero durations take the defaults.
 type Options struct {
-	// Command runs vision_processor; the config path is appended.
+	// Command runs ssl-vision-processor; the config path is appended.
 	Command []string
 	// ConfigDir is the folder the config_paths are in. Empty means the host's
 	// working directory.
 	ConfigDir string
 	// RunDir holds each camera's working directory, cam<id>, where its
-	// vision_processor writes debug files, so that no two share one. Empty
+	// ssl-vision-processor writes debug files, so that no two share one. Empty
 	// means the host's working directory, for every camera.
 	RunDir string
 	// ImgDir holds a folder per camera, cam<id>, linked as img in its
-	// working directory under RunDir: where vision_processor writes its
+	// working directory under RunDir: where ssl-vision-processor writes its
 	// snapshots. A folder each, since not every debug file it writes there
 	// is prefixed by camera_id.
 	ImgDir string
@@ -100,7 +100,7 @@ type Options struct {
 	// OnChange runs after any status change, without the lock held.
 	OnChange func()
 	// Recalibrate runs, without the lock held, between stopping a camera's
-	// vision_processor and starting it again after the field changed. It
+	// ssl-vision-processor and starting it again after the field changed. It
 	// must stop the host publishing any calibration for the camera, or the
 	// new process reuses the one solved against the old field.
 	Recalibrate func(cameraID int)
@@ -113,7 +113,7 @@ const FieldKey = "field"
 // outputLines is how many lines of output Status keeps.
 const outputLines = 20
 
-// Supervisor runs one vision_processor per config_path.
+// Supervisor runs one ssl-vision-processor per config_path.
 type Supervisor struct {
 	opts Options
 
@@ -126,7 +126,7 @@ type Supervisor struct {
 	field string
 }
 
-// proc is one config file's vision_processor.
+// proc is one config file's ssl-vision-processor.
 type proc struct {
 	status Status
 	// noCamera is whether the camera has no driver chosen (config.DriverNone).
@@ -252,7 +252,7 @@ func (s *Supervisor) Sync(doc config.Document) {
 	s.notify()
 }
 
-// Restart restarts the camera's vision_processor now.
+// Restart restarts the camera's ssl-vision-processor now.
 func (s *Supervisor) Restart(cameraID int) error {
 	if s == nil {
 		return ErrNotSupervised
@@ -282,7 +282,7 @@ func (s *Supervisor) Restart(cameraID int) error {
 	return ErrNotSupervised
 }
 
-// Statuses lists every supervised vision_processor by camera_id. Empty for
+// Statuses lists every supervised ssl-vision-processor by camera_id. Empty for
 // a nil Supervisor, which supervises nothing.
 func (s *Supervisor) Statuses() []Status {
 	if s == nil {
@@ -372,7 +372,7 @@ func (s *Supervisor) holdLocked(p *proc) {
 	p.status.Crashes = 0
 
 	if p.cancel != nil {
-		slog.Warn("holding vision_processor back", "cam", p.status.CameraID, "reason", cmp.Or(p.status.Conflict, ErrNoCamera.Error()))
+		slog.Warn("holding ssl-vision-processor back", "cam", p.status.CameraID, "reason", cmp.Or(p.status.Conflict, ErrNoCamera.Error()))
 		p.cancel()
 		p.cancel = nil
 	}
@@ -501,7 +501,7 @@ func (s *Supervisor) start(p *proc) (*exec.Cmd, <-chan error, error) {
 	p.starts++
 	s.mu.Unlock()
 
-	slog.Info("started vision_processor", "cam", id, "config", path, "pid", cmd.Process.Pid)
+	slog.Info("started ssl-vision-processor", "cam", id, "config", path, "pid", cmd.Process.Pid)
 	s.setState(p, StateRunning, cmd.Process.Pid)
 
 	return cmd, exited, nil
@@ -516,7 +516,7 @@ func (s *Supervisor) stop(p *proc, cmd *exec.Cmd, exited <-chan error) {
 	select {
 	case err = <-exited:
 	case <-time.After(s.opts.StopTimeout):
-		slog.Warn("vision_processor ignored SIGTERM, killing it", "pid", cmd.Process.Pid)
+		slog.Warn("ssl-vision-processor ignored SIGTERM, killing it", "pid", cmd.Process.Pid)
 		_ = cmd.Process.Kill()
 		err = <-exited
 	}
@@ -551,7 +551,7 @@ func (s *Supervisor) ended(p *proc, how string, crashed bool, ran time.Duration)
 	id, path := p.status.CameraID, p.status.ConfigPath
 	s.mu.Unlock()
 
-	slog.Warn("vision_processor exited", "cam", id, "config", path, "how", how, "retryIn", delay)
+	slog.Warn("ssl-vision-processor exited", "cam", id, "config", path, "how", how, "retryIn", delay)
 	s.setState(p, StateWaiting, 0)
 
 	return delay
@@ -576,7 +576,7 @@ func (s *Supervisor) output(p *proc, level slog.Level, line string) {
 	id := p.status.CameraID
 	s.mu.Unlock()
 
-	slog.Log(context.Background(), level, "vision_processor: "+line, "cam", id)
+	slog.Log(context.Background(), level, "ssl-vision-processor: "+line, "cam", id)
 }
 
 // workDir makes camera id's working directory, RunDir/cam<id>, with img in it

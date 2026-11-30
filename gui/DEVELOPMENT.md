@@ -1,13 +1,13 @@
 # Developing the GUI
 
-How to build, test, and release `gui`: the Go host and browser UI for vision_processor. It owns `vision.yml` (the
-field geometry, per camera settings, and locked calibrations), absorbs camera calibrations from vision_processor
+How to build, test, and release `gui`: the Go host and browser UI for ssl-vision-processor. It owns `vision.yml` (the
+field geometry, per camera settings, and locked calibrations), absorbs camera calibrations from ssl-vision-processor
 instances over multicast, and serves the frontend, a JSON API, and a WebSocket for live updates, all on one port.
 
 - To run the GUI rather than change it, see [README.md](README.md).
 - For how it fits together and why, see [ARCHITECTURE.md](ARCHITECTURE.md).
 - For the frontend's layout and scripts, see [frontend/README.md](frontend/README.md).
-- For running vision_processor at a venue, see the root [README.md](../README.md).
+- For running ssl-vision-processor at a venue, see the root [README.md](../README.md).
 
 ## Requirements
 
@@ -73,15 +73,15 @@ Without one, the host creates a default from the files embedded in `internal/def
 
 `README.md` documents the flags and file locations that users see.
 
-### Running vision_processor from the host
+### Running ssl-vision-processor from the host
 
-With `-runCameras`, the host starts one vision_processor per camera, using the `vision_processor` it finds on `PATH`.
+With `-runCameras`, the host starts one ssl-vision-processor per camera, using the `ssl-vision-processor` it finds on `PATH`.
 There's no flag to name another binary: to use your own build, put it first on `PATH`. Every camera gets a
 `config_path`, `cam<id>.yml`, if it has none. Each runs in its own folder, `run/cam<id>` in the state folder
 (`~/.local/state/rcssl/vision-processor-gui`), with `img` there linking to its own folder in `-imgDir`, `cam<id>`. It gets the full path of its
 config file. A camera whose capture device another camera already uses isn't started until that's fixed.
 
-Settings vision_processor hot reloads (thresholds, tracking, color, debug) only rewrite the file. A change to any
+Settings ssl-vision-processor hot reloads (thresholds, tracking, color, debug) only rewrite the file. A change to any
 other setting (camera, geometry, network, stream) restarts it once edits stop for a second. The Camera Settings
 page shows its state and output and has a Restart button. A crash is retried, waiting longer each time; a clean
 exit, such as a video file ending, is started again after a second.
@@ -92,10 +92,10 @@ For a bench test, from the repo root:
 PATH=$PWD/build:$PATH make run ARGS="-configFile config-camtest.vision.yml -runCameras"
 ```
 
-Stop any vision_processor already using the camera first. A restart recalibrates geometry unless the camera's
+Stop any ssl-vision-processor already using the camera first. A restart recalibrates geometry unless the camera's
 calibration is locked. `make run` passes `-imgDir img`, so snapshots still land in the repo's `img/`.
 
-`make release-check` also runs the release binary with `-runCameras` and a stand-in vision_processor script.
+`make release-check` also runs the release binary with `-runCameras` and a stand-in ssl-vision-processor script.
 
 ### Network settings
 
@@ -119,7 +119,7 @@ internal/
   livefield/   latest detections and autoref tracker frames, for the Live Field page
   snapshot/    debug image listing and serving
   video/       live video, relayed to the browser
-  supervisor/  runs and restarts every camera's vision_processor (-runCameras)
+  supervisor/  runs and restarts every camera's ssl-vision-processor (-runCameras)
   v4l/         this host's capture devices
   logging/     slog setup
   vision/      generated protobuf bindings, not committed
@@ -149,10 +149,10 @@ nothing, so it's safe on any network.
 ## Live video
 
 The Camera Settings tab shows the selected camera's live video beside its `camera:` settings (driver, device,
-resolution, exposure, gain, gamma, white balance). Those settings apply when the camera's vision_processor
-restarts. The Stream page also shows the selected camera's live video. The host relays the vision_processor's H.264
+resolution, exposure, gain, gamma, white balance). Those settings apply when the camera's ssl-vision-processor
+restarts. The Stream page also shows the selected camera's live video. The host relays the ssl-vision-processor's H.264
 stream to the browser without re-encoding, and only while someone watches. The stream cycles through the
-vision_processor's views unless its `stream.raw_feed` is set.
+ssl-vision-processor's views unless its `stream.raw_feed` is set.
 
 ## Releasing
 
@@ -165,7 +165,7 @@ through a `/nix/store` interpreter that doesn't exist on other machines. `make r
 
 The version comes from `git describe`, and `-version` and `/api/health` report it. Other builds say `dev`.
 
-One tag releases both programs: the GUI's files above, and vision_processor's `.deb` for each Ubuntu LTS
+One tag releases both programs: the GUI's files above, and ssl-vision-processor's `.deb` for each Ubuntu LTS
 (`packaging/README.md` at the repository root). Both packages take their version from the same tag.
 
 ### Making a release
@@ -174,7 +174,7 @@ One tag releases both programs: the GUI's files above, and vision_processor's `.
    CI green on it. The tag runs every check again on that commit, so a red CI only costs a wasted run.
 
 2. **Optionally, check it locally first.** From `gui/`, in `nix develop`: `make check` and `make release-check`.
-   For vision_processor's packages, from the repository root: `packaging/build-deb.sh`, then
+   For ssl-vision-processor's packages, from the repository root: `packaging/build-deb.sh`, then
    `packaging/deb-check-container.sh` (needs Docker).
 
 3. **Pick the version.** `v<major>.<minor>.<patch>`, with `-alpha.<n>`, `-beta.<n>` or `-rc.<n>` for a pre-release:
@@ -191,7 +191,7 @@ One tag releases both programs: the GUI's files above, and vision_processor's `.
 5. **Wait for the Release workflow.** It can take a few minutes to appear. `gh run list --event push --limit 3`
    shows it, then `gh run watch <id>` follows it; or the repository's Actions tab. (`gh run watch` alone lists only
    runs already in progress, and `gh run list --workflow release.yml` answers 404 until the workflow's first run.)
-   vision_processor's two
+   ssl-vision-processor's two
    packages build and are checked first, each under systemd in a container. Then one job runs `make check`,
    `make release-check` and the GUI's package checks on the tagged commit, and drafts the GitHub Release. If any
    step fails, nothing is drafted.
@@ -240,19 +240,19 @@ before it, and later commits add `+git<n>.g<sha>`. With no tag yet it's `0.0.0+g
 
 What the package installs, all under `packaging/`:
 
-| File                                     | Installed as                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| `ssl-vision-processor-gui.service`       | The system service, as `rcssl-vp-gui` in group `rcssl`, hardened               |
-| `ssl-vision-processor-gui.user.service`  | The same as a user service, with the usual file locations                      |
-| `sysusers.conf`                          | The `rcssl` group and the `rcssl-vp-gui` user, via `systemd-sysusers`          |
-| `sysctl.conf`                            | `/usr/lib/sysctl.d/60-rcssl-multicast.conf`: `net.core.rmem_max` for video     |
-| `configure-service`                      | Applies the setup answers: enables or starts the service, sets `ADDRESS`       |
-| `debian/templates`, `debian/config`      | The two debconf questions: service, and who can reach it                       |
-| `debian/postinst`, `prerm`, `postrm`     | Users, sysctl, then the answers or an upgrade; stop on remove; purge           |
-| `ssl-vision-processor-gui.1`             | The man page. `TestManPageListsEveryFlag` fails if an option is missing        |
-| `changelog`                              | The Debian changelog: one entry for the version built, pointing at releases    |
-| `copyright`                              | Licenses: Apache-2.0, the MIT protocol definitions, and the bundled notices    |
-| `lintian-overrides`                      | The findings that are intended, each with its reason                           |
+| File                                    | Installed as                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------- |
+| `ssl-vision-processor-gui.service`      | The system service, as `rcssl-vp-gui` in group `rcssl`, hardened            |
+| `ssl-vision-processor-gui.user.service` | The same as a user service, with the usual file locations                   |
+| `sysusers.conf`                         | The `rcssl` group and the `rcssl-vp-gui` user, via `systemd-sysusers`       |
+| `sysctl.conf`                           | `/usr/lib/sysctl.d/60-rcssl-multicast.conf`: `net.core.rmem_max` for video  |
+| `configure-service`                     | Applies the setup answers: enables or starts the service, sets `ADDRESS`    |
+| `debian/templates`, `debian/config`     | The two debconf questions: service, and who can reach it                    |
+| `debian/postinst`, `prerm`, `postrm`    | Users, sysctl, then the answers or an upgrade; stop on remove; purge        |
+| `ssl-vision-processor-gui.1`            | The man page. `TestManPageListsEveryFlag` fails if an option is missing     |
+| `changelog`                             | The Debian changelog: one entry for the version built, pointing at releases |
+| `copyright`                             | Licenses: Apache-2.0, the MIT protocol definitions, and the bundled notices |
+| `lintian-overrides`                     | The findings that are intended, each with its reason                        |
 
 `configure-service` holds the logic and debconf only asks, so more tools' packages can follow the same shape. A new
 install and `dpkg-reconfigure` run it to apply the answers. It changes only the `ADDRESS` line of
@@ -264,7 +264,7 @@ calibrations.
 The unit file in `/usr/lib` is replaced on every upgrade. Admins customize with `ARGS` or a drop-in, as the README
 explains, so a change to the unit here reaches them without overwriting theirs.
 
-The service never uses `-runCameras`: on a machine set up with packages, each vision_processor runs as its own
+The service never uses `-runCameras`: on a machine set up with packages, each ssl-vision-processor runs as its own
 service.
 
 CI builds the packages, runs lintian, and runs `scripts/deb-check.sh` as root on the runner. That script installs
@@ -279,5 +279,5 @@ runs systemd.
 If the GUI's service runs on your development machine, `make run` can't take port 8080 (`can't open the GUI on :8080`).
 On another port, both publish geometry on the same multicast group, and the Network page shows a sender conflict.
 Stop the service while developing: `sudo systemctl stop ssl-vision-processor-gui`. The same goes for
-vision_processor's camera services (`ssl-vision-processor@<camera>`) and a source-built vision_processor for the
+ssl-vision-processor's camera services (`ssl-vision-processor@<camera>`) and a source-built ssl-vision-processor for the
 same camera: `sudo systemctl stop 'ssl-vision-processor@*'`.

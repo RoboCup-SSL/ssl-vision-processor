@@ -1,6 +1,6 @@
 # scripts
 
-Small utilities for developing and running vision_processor and its GUI host. Run them from anywhere; each prints
+Small utilities for developing and running ssl-vision-processor and its GUI host. Run them from anywhere; each prints
 its usage for an argument it doesn't know.
 
 | Script            | What it does                                                                                          |
@@ -9,7 +9,7 @@ its usage for an argument it doesn't know.
 
 ## lo-multicast.sh
 
-vision_processor and the GUI host exchange multicast packets. When both run on one machine, or a test sends and
+ssl-vision-processor and the GUI host exchange multicast packets. When both run on one machine, or a test sends and
 receives on the same machine, those packets go over loopback, which Ubuntu ships with multicast off. The GUI host
 warns about this at startup.
 

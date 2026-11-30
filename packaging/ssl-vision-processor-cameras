@@ -1,5 +1,5 @@
 #!/bin/sh
-# Sets up which cameras this machine runs, each as its own vision_processor
+# Sets up which cameras this machine runs, each as its own ssl-vision-processor
 # service: a system service (ssl-vision-processor@N, as rcssl-vp) or, with
 # --user, your own user service. The package's setup questions (sudo
 # dpkg-reconfigure ssl-vision-processor) run this too. See
@@ -172,7 +172,7 @@ write_config() {
 #
 # Every key, with its default, is in
 # /usr/share/doc/ssl-vision-processor/examples/config.yml. Until
-# vision_processor takes its configuration over the network, the rest of the
+# ssl-vision-processor takes its configuration over the network, the rest of the
 # camera's setup goes here too: geometry, colors, thresholds.
 
 cam_id: $1
@@ -379,7 +379,7 @@ cmd_devices() {
 	done
 	$found || echo "  none"
 
-	echo "FireWire cameras (DC1394), counted in GUID order as vision_processor does:"
+	echo "FireWire cameras (DC1394), counted in GUID order as ssl-vision-processor does:"
 	n=0
 	for guid_dev in $(for d in /sys/bus/firewire/devices/fw*; do
 		[ -e "$d/units" ] || continue
@@ -441,7 +441,7 @@ opencl_advice() {
 		esac
 	done
 
-	# Ubuntu 26.04's PoCL (6.0) can't run vision_processor yet: it refuses one
+	# Ubuntu 26.04's PoCL (6.0) can't run ssl-vision-processor yet: it refuses one
 	# of its image formats. Without another driver it fails at startup.
 	if [ "$(. /etc/os-release 2>/dev/null && echo "${VERSION_ID:-}")" = 26.04 ]; then
 		other=false
@@ -449,7 +449,7 @@ opencl_advice() {
 			[ -e "$icd" ] || continue
 			[ "${icd##*/}" = pocl.icd ] || other=true
 		done
-		$other || echo "On Ubuntu 26.04, vision_processor needs a GPU's OpenCL driver: the CPU fallback (PoCL) doesn't work with it yet"
+		$other || echo "On Ubuntu 26.04, ssl-vision-processor needs a GPU's OpenCL driver: the CPU fallback (PoCL) doesn't work with it yet"
 	fi
 }
 
@@ -483,7 +483,7 @@ cmd_opencl() {
 		echo "  none"
 	fi
 	echo
-	echo "vision_processor takes the first OpenCL GPU, and otherwise any device:"
+	echo "ssl-vision-processor takes the first OpenCL GPU, and otherwise any device:"
 	echo "PoCL (pocl.icd) runs on the CPU, which works but is much slower. Its"
 	echo "log's \"Using device:\" line says which it took."
 	if [ -n "$advice" ]; then

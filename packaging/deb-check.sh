@@ -25,7 +25,7 @@ unit() {
 	echo "$package@$1.service"
 }
 
-# wait_using_device waits for camera $1's vision_processor to set up OpenCL.
+# wait_using_device waits for camera $1's ssl-vision-processor to set up OpenCL.
 wait_using_device() {
 	for _ in $(seq 1 600); do
 		if journalctl -u "$(unit "$1")" --no-pager -o cat 2>/dev/null | grep -q 'Using device:'; then
@@ -56,12 +56,12 @@ reconfigure() {
 
 [ -d /run/systemd/system ] || fail "needs systemd running: use deb-check-container.sh"
 
-# A test video, readable by the service user. vision_processor reads a file as
+# A test video, readable by the service user. ssl-vision-processor reads a file as
 # fast as it can and exits at its end: half an hour of video lasts a minute or
 # so, long enough for each check.
 ffmpeg -loglevel error -y -f lavfi -i testsrc=size=640x480:rate=30 -t 1800 -preset ultrafast -pix_fmt yuv420p "$video"
 
-# Ubuntu 26.04's PoCL can't run vision_processor (packaging/README.md): Mesa's
+# Ubuntu 26.04's PoCL can't run ssl-vision-processor (packaging/README.md): Mesa's
 # software Rusticl stands in for a GPU's driver there.
 opencl_env=""
 if [ "$(. /etc/os-release && echo "$VERSION_ID")" = 26.04 ]; then
@@ -71,8 +71,8 @@ fi
 
 # A non-interactive install takes the defaults: no camera services.
 DEBIAN_FRONTEND=noninteractive apt-get install -y "$deb" >/dev/null
-if ldd /usr/bin/vision_processor | grep 'not found'; then
-	fail "vision_processor is missing libraries"
+if ldd /usr/bin/ssl-vision-processor | grep 'not found'; then
+	fail "ssl-vision-processor is missing libraries"
 fi
 id -nG rcssl-vp | tr ' ' '\n' | grep -qx rcssl || fail "rcssl-vp isn't in the rcssl group"
 [ -z "$($helper list | tail -n +2)" ] || fail "a default install set up cameras"
@@ -192,7 +192,7 @@ as_user $helper --user remove 5
 # Remove stops every camera and keeps their configuration.
 DEBIAN_FRONTEND=noninteractive apt-get remove -y "$package" >/dev/null
 ! systemctl --quiet is-active "$(unit 3)" || fail "remove left camera 3 running"
-! command -v vision_processor >/dev/null || fail "remove left the binary"
+! command -v ssl-vision-processor >/dev/null || fail "remove left the binary"
 [ -f $conf/cam3.yml ] || fail "remove deleted cam3.yml"
 
 # Purge removes what the package and its command made for system cameras, and

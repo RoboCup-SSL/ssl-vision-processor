@@ -8,12 +8,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// CameraDrivers are vision_processor's camera drivers (src/driver). Which
+// CameraDrivers are ssl-vision-processor's camera drivers (src/driver). Which
 // ones a given build has depends on the SDKs it was compiled against.
 var CameraDrivers = []string{DriverNone, "SPINNAKER", "MVIMPACT", "DC1394", "OPENCV"}
 
 // DriverNone is the protocol's "no camera" driver, what a new config starts
-// with until someone chooses one. Today's vision_processor exits on it.
+// with until someone chooses one. Today's ssl-vision-processor exits on it.
 const DriverNone = "DUMMY"
 
 // cameraBlock is the YAML shape of a camera: block, as
@@ -43,8 +43,8 @@ func deviceKey(host string, block any) string {
 	return fmt.Sprintf("%s|%s|%s", host, driver, device)
 }
 
-// CaptureDevice is the driver and device camera c's vision_processor opens,
-// with vision_processor's fallbacks filled in: see captureDevice. DriverNone
+// CaptureDevice is the driver and device camera c's ssl-vision-processor opens,
+// with ssl-vision-processor's fallbacks filled in: see captureDevice. DriverNone
 // has no device.
 func (d Document) CaptureDevice(c Camera) (driver, device string) {
 	driver, device, _ = captureDevice(d.Effective(c)["camera"], settings["camera.driver"].Default.(string))
@@ -96,7 +96,7 @@ func captureDevice(block any, defaultDriver string) (driver, device string, ok b
 	return driver, fmt.Sprintf("id %d", id), true
 }
 
-// validateCamera checks a camera block for what vision_processor would
+// validateCamera checks a camera block for what ssl-vision-processor would
 // misread rather than reject: an unknown driver is fatal at startup, and any
 // white_balance string other than OUTDOOR silently means INDOOR.
 func validateCamera(block any) error {

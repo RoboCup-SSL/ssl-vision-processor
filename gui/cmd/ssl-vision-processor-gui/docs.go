@@ -92,12 +92,12 @@ func newAPI(mux *http.ServeMux) *api.API {
 }
 
 // settingsSchema is config.CurrentSchema() as JSON Schema: one object per
-// config.yml block, one property per key, with vision_processor's fallback,
+// config.yml block, one property per key, with ssl-vision-processor's fallback,
 // bounds, and when a change takes effect.
 func settingsSchema() jsonschema.Schema {
 	applies := map[string]string{
 		config.ApplyLive:    "Reloaded live, within a second.",
-		config.ApplyRestart: "Takes effect when vision_processor restarts.",
+		config.ApplyRestart: "Takes effect when ssl-vision-processor restarts.",
 		config.ApplyDerived: "Written by the host from the document; don't set it.",
 		config.ApplyHost:    "Read only by the GUI host.",
 	}
@@ -172,7 +172,7 @@ func settingsSchema() jsonschema.Schema {
 
 	return mustSchema(map[string]any{
 		"type":        "object",
-		"description": "vision_processor's config.yml layout, as GET /api/schema describes it. A key it doesn't read is kept but raises an unknown_setting warning.",
+		"description": "ssl-vision-processor's config.yml layout, as GET /api/schema describes it. A key it doesn't read is kept but raises an unknown_setting warning.",
 		"properties":  top,
 	})
 }

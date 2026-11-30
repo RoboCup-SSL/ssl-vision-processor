@@ -1,4 +1,4 @@
-// The vision_processors the host runs itself (started with -runCameras), from the
+// The ssl-vision-processors the host runs itself (started with -runCameras), from the
 // processes.state topic. Empty when the host runs none: then each one is
 // started and restarted by hand.
 import { onTopic } from "./bus.svelte";

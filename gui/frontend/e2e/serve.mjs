@@ -6,7 +6,7 @@
 // serve.mjs <port> [--first-run] [--run-cameras] [--dir <folder>]
 //   --first-run    a config the host would have just created itself
 //   --run-cameras  -runCameras, with no camera selected and a stand-in
-//                  vision_processor, which crashes while <folder>/crash exists
+//                  ssl-vision-processor, which crashes while <folder>/crash exists
 //   --dir          the host's folder: kept, so a host restarted there goes on
 //                  with its files
 import { spawn } from "node:child_process";
@@ -41,7 +41,7 @@ copyFileSync(join(repo, "robot-heights.yml"), join(dir, "robot-heights.yml"));
 
 // The fixture uses the league's default vision and game controller groups,
 // where this host would publish the fixture's calibrations to every real
-// GUI host and vision_processor on the network. A private group and ports
+// GUI host and ssl-vision-processor on the network. A private group and ports
 // keep it to itself; the tracker and video groups too, which it only hears.
 const octet = () => 1 + Math.floor(Math.random() * 254);
 const prefix = `239.255.${String(octet())}.`;
@@ -70,7 +70,7 @@ console.error(
   `e2e host: vision ${group}:${String(base)}, game controller ${group}:${String(base + 1)}`,
 );
 
-// Debug snapshots for camera 0, as vision_processor writes them: the corner
+// Debug snapshots for camera 0, as ssl-vision-processor writes them: the corner
 // picker's calibration input, a calibration view and a detection view.
 const img = join(dir, "img");
 mkdirSync(img, { recursive: true });
@@ -84,7 +84,7 @@ if (runCameras) {
   const path = join(dir, "bin");
   mkdirSync(path, { recursive: true });
   writeFileSync(
-    join(path, "vision_processor"),
+    join(path, "ssl-vision-processor"),
     `#!/bin/sh
 echo "stand-in running $1"
 if [ -e "${dir}/crash" ]; then

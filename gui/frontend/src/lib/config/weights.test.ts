@@ -84,7 +84,7 @@ describe("clampToValidWeights", () => {
     }
   });
 
-  it("puts restore defaults on vision_processor's fallback", () => {
+  it("puts restore defaults on ssl-vision-processor's fallback", () => {
     const w = clampToValidWeights(
       {
         r: DEFAULT_REFERENCE_FORCE,

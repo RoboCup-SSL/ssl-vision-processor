@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe("the network block", () => {
-  it("falls back to vision_processor's defaults and the standard tracker group", () => {
+  it("falls back to ssl-vision-processor's defaults and the standard tracker group", () => {
     expect(networkFromDoc()).toEqual({
       ...FALLBACKS,
       tracker_ip: "224.5.23.2",

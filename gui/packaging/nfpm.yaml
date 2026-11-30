@@ -18,15 +18,15 @@ maintainer: "@MAINTAINER@"
 homepage: https://github.com/RoboCup-SSL/ssl-vision-processor
 license: Apache-2.0
 description: |-
-  Browser interface for the RoboCup SSL vision_processor
+  Browser interface for ssl-vision-processor (RoboCup SSL)
   Sets up and runs the league's shared vision system: field geometry, camera
   settings, locked calibrations, live video and the live field. It publishes
   the field geometry to the rest of the league's software.
   .
   The setup questions decide whether it runs as a system service.
   .
-  It doesn't include vision_processor, which does the camera processing: that's
-  the ssl-vision-processor package.
+  It doesn't include ssl-vision-processor, which does the camera processing:
+  that's the ssl-vision-processor package.
 
 depends:
   - systemd

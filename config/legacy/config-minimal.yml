@@ -1,6 +1,6 @@
-# Minimal vision_processor configuration
+# Minimal ssl-vision-processor configuration
 
-# Vision camera ID handled by this vision_processor instance.
+# Vision camera ID handled by this ssl-vision-processor instance.
 # On multi camera fields the IDs have to be ordered according to camera_ids.png.
 cam_id: 0
 

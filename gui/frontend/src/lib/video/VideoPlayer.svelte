@@ -94,7 +94,7 @@
     };
   });
 
-  // The host's own vision_processor for this camera keeps exiting or isn't
+  // The host's own ssl-vision-processor for this camera keeps exiting or isn't
   // started: no video is coming, so no spinner.
   let stuck = $derived.by(() => {
     const proc = processFor(cameraId);
@@ -112,7 +112,7 @@
       (!status || (status.active && (!status.receiving || !format))),
   );
 
-  // Why there's no video, when the host runs the vision_processor itself.
+  // Why there's no video, when the host runs the ssl-vision-processor itself.
   function notReceiving(address: string): string {
     const proc = processFor(cameraId);
     if (!proc) return text.waiting(address);

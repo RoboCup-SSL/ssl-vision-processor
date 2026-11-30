@@ -41,7 +41,7 @@ type logsResponse struct {
 	Missed bool `json:"missed"`
 }
 
-// getLogs serves the host's recent log records, its supervised vision_processors'
+// getLogs serves the host's recent log records, its supervised ssl-vision-processors'
 // output included, whatever level its console logs at. Poll with after set to
 // the last response's next to follow the log; add wait to be answered as soon
 // as a record is logged.

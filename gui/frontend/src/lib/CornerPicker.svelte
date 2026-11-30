@@ -194,7 +194,7 @@
       : undefined,
   );
   // The goals and penalty areas of this camera's region, drawn through the
-  // corners as vision_processor will match them: the first to the region's
+  // corners as ssl-vision-processor will match them: the first to the region's
   // (minX, minY) corner, the rest clockwise. If they don't land on the real
   // ones, the wrong corner is marked first.
   let markings = $derived.by(() => {

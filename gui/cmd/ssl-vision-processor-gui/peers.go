@@ -31,15 +31,15 @@ func newPeerWatches() *peerWatches {
 
 	return &peerWatches{
 		names: names,
-		// vision_processor sends its calibration once, after calibrating; a
+		// ssl-vision-processor sends its calibration once, after calibrating; a
 		// host republishing one sends it every second. Five minutes catches
 		// either next to the other.
 		calibration: peers.NewWatch(peers.Options{Kind: peers.KindCalibration, Window: 5 * time.Minute}, names),
 		detections:  peers.NewWatch(peers.Options{Kind: peers.KindDetections, Window: 3 * time.Second, MinCount: 2}, names),
-		// vision_processor sends the field back now and then; only another
+		// ssl-vision-processor sends the field back now and then; only another
 		// host publishes it every second, as this one does.
 		geometry: peers.NewWatch(peers.Options{Kind: peers.KindGeometry, Window: 10 * time.Second, MinCount: 3, WithSelf: true}, names),
-		// vision_processor announces once a second.
+		// ssl-vision-processor announces once a second.
 		instance: peers.NewWatch(peers.Options{Kind: peers.KindInstance, Window: discovery.Stale, MinCount: 2}, names),
 		referee:  peers.NewWatch(peers.Options{Kind: peers.KindReferee, Window: 3 * time.Second, MinCount: 2}, names),
 		video:    peers.NewWatch(peers.Options{Kind: peers.KindVideo, Window: 3 * time.Second, MinCount: 10, Restarts: true}, names),
@@ -91,7 +91,7 @@ func (p *peerWatches) absorber(geom *geometry.Geometry) func(*vision.SSL_Geometr
 	}
 }
 
-// announcer passes each vision_processor announce on to instances, recording
+// announcer passes each ssl-vision-processor announce on to instances, recording
 // who sent which instance name.
 func (p *peerWatches) announcer(instances *discovery.Registry) func(*vision.SSL_VPConfig, *net.UDPAddr) {
 	return func(config *vision.SSL_VPConfig, from *net.UDPAddr) {

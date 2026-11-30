@@ -286,7 +286,7 @@
     applyHistoryEntry(redoStack, undoStack);
   }
 
-  // Resets to vision_processor's own default reference color
+  // Resets to ssl-vision-processor's own default reference color
   // (defaultColorConfig -- same values shown before the first /api/config/color
   // response arrives), not the "All" view's fixed identity color
   // (CANONICAL_COLORS is a display-only convenience for telling markers

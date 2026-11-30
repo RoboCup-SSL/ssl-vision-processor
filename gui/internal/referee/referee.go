@@ -1,8 +1,8 @@
 // Package referee follows the game controller's referee messages for what
 // matters to vision: which teams are playing, and so (from the robot height
-// table vision_processor also reads) how tall their robots are.
+// table ssl-vision-processor also reads) how tall their robots are.
 //
-// vision_processor does the same lookup itself (src/udpsocket.cpp,
+// ssl-vision-processor does the same lookup itself (src/udpsocket.cpp,
 // GCSocket::parse): a team found in the table sets that color's height; a
 // team that isn't keeps whatever height that color had, which is the table's
 // mean before any known team has played. This package reports what it can
@@ -117,10 +117,10 @@ type State struct {
 	// BlueOnPositiveHalf is whether blue defends the goal at +x, from the
 	// referee's blue_team_on_positive_half; absent when it doesn't say.
 	BlueOnPositiveHalf *bool `json:"blueOnPositiveHalf,omitempty"`
-	// HeightsFile is the table vision_processor reads (bot_heights_file).
+	// HeightsFile is the table ssl-vision-processor reads (bot_heights_file).
 	HeightsFile  string `json:"heightsFile"`
 	HeightsError string `json:"heightsError,omitempty"`
-	// MeanHeight is vision_processor's height for a team not in the table,
+	// MeanHeight is ssl-vision-processor's height for a team not in the table,
 	// until a known team has played; MaxHeight is the tallest in the table,
 	// which it uses for its field extent checks.
 	MeanHeight float64 `json:"meanHeight,omitempty"`
@@ -180,7 +180,7 @@ type Match struct {
 	file string
 }
 
-// SetHeightsFile chooses the height table, vision_processor's
+// SetHeightsFile chooses the height table, ssl-vision-processor's
 // bot_heights_file.
 func (m *Match) SetHeightsFile(path string) {
 	m.mu.Lock()

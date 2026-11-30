@@ -106,7 +106,7 @@ describe("drivers", () => {
 });
 
 describe("cameraSettings", () => {
-  it("falls back to vision_processor's defaults", () => {
+  it("falls back to ssl-vision-processor's defaults", () => {
     expect(cameraSettings(0)).toEqual({
       driver: "SPINNAKER",
       id: 0,

@@ -21,11 +21,11 @@ var (
 )
 
 var specTags = []api.Tag{
-	{Name: tagStatus[0], Description: "The host's health, version, sockets, alerts, logs, and the vision_processors it hears."},
+	{Name: tagStatus[0], Description: "The host's health, version, sockets, alerts, logs, and the ssl-vision-processors it hears."},
 	{Name: tagConfig[0], Description: "The shared vision.yml document: read, edit, save, load, and lock calibrations."},
 	{Name: tagField[0], Description: "The field geometry the host publishes, and the rulebook presets it starts from."},
 	{Name: tagUpdates[0], Description: "What the host is hearing right now, and the WebSocket topics that push it."},
-	{Name: tagHost[0], Description: "This machine only: its capture devices, its supervised vision_processors, and debug images on its disk."},
+	{Name: tagHost[0], Description: "This machine only: its capture devices, its supervised ssl-vision-processors, and debug images on its disk."},
 }
 
 // Error codes every route with a JSON body can answer, from decoding it.
@@ -96,7 +96,7 @@ func (s *VisionServer) addRoutes(mux *http.ServeMux, a *api.API) {
 		Tags:        tagHost,
 		ID:          "getSnapshot",
 		Summary:     "Serves a camera's latest debug image for one view",
-		Description: "The most recently written of the views GET /api/snapshots lists, as vision_processor wrote it.",
+		Description: "The most recently written of the views GET /api/snapshots lists, as ssl-vision-processor wrote it.",
 		Errors:      []string{httpjson.CodeNotFound},
 	}, snapshot.HandleGet(s.imgDir), api.RawResponse{Status: http.StatusOK, ContentType: "image/*", Description: "The image, PNG or JPEG."})
 

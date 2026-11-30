@@ -10,10 +10,10 @@ const (
 	SourceCamera   = "camera"   // the camera's own config
 	SourceDefaults = "defaults" // the document's shared defaults
 	SourceDerived  = "derived"  // written by the host from the document
-	SourceFallback = "fallback" // unset: vision_processor's own fallback
+	SourceFallback = "fallback" // unset: ssl-vision-processor's own fallback
 )
 
-// EffectiveSetting is one setting as camera's vision_processor runs it.
+// EffectiveSetting is one setting as camera's ssl-vision-processor runs it.
 type EffectiveSetting struct {
 	Value  any    `json:"value"`
 	Source string `json:"source" enum:"camera,defaults,derived,fallback"`
@@ -29,8 +29,8 @@ type EffectiveConfig struct {
 	Settings map[string]EffectiveSetting `json:"settings"`
 }
 
-// EffectiveConfig resolves camera id's settings the way its vision_processor
-// will: its generated config.yml, then vision_processor's fallbacks for
+// EffectiveConfig resolves camera id's settings the way its ssl-vision-processor
+// will: its generated config.yml, then ssl-vision-processor's fallbacks for
 // anything that leaves out. ErrUnknownCamera if there's no such camera.
 func (d Document) EffectiveConfig(id int) (EffectiveConfig, error) {
 	c := d.camera(id)

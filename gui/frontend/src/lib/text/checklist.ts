@@ -100,7 +100,7 @@ export const checklist = {
       title: "Vision processors running",
       why: "A vision processor reads one camera and sends its detections. The host only sees a camera once its processor is running.",
       doneWhen:
-        "Every camera below shows as sending. If one stays silent, check that its vision_processor is running and its camera is plugged in.",
+        "Every camera below shows as sending. If one stays silent, check that its ssl-vision-processor is running and its camera is plugged in.",
       doneWhenSupervised:
         "Every camera below shows as sending. This host starts them itself; if one stays silent, check its camera is plugged in and look at the Camera page.",
       action: "Open Camera",

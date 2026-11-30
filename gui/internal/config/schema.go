@@ -21,17 +21,17 @@ const (
 
 // When a change to a setting takes effect.
 const (
-	ApplyLive    = "live"    // vision_processor reloads it from config.yml within a second
-	ApplyRestart = "restart" // vision_processor reads it only at startup
+	ApplyLive    = "live"    // ssl-vision-processor reloads it from config.yml within a second
+	ApplyRestart = "restart" // ssl-vision-processor reads it only at startup
 	ApplyDerived = "derived" // the host writes it from the document; don't set it
 	ApplyHost    = "host"    // only the GUI host reads it
 )
 
-// Setting is one key of vision_processor's config.yml layout, as the
+// Setting is one key of ssl-vision-processor's config.yml layout, as the
 // defaults block and each camera's config hold it.
 type Setting struct {
 	Type string `json:"type" enum:"integer,number,boolean,string,rgb,whiteBalance,points"`
-	// Default is vision_processor's own fallback for an unset key, nil when
+	// Default is ssl-vision-processor's own fallback for an unset key, nil when
 	// there is none (derived) or it depends on other keys (camera.path).
 	Default any    `json:"default"`
 	Apply   string `json:"apply" enum:"live,restart,derived,host"`
@@ -68,7 +68,7 @@ type Driver struct {
 	WhiteBalanceProfiles bool `json:"whiteBalanceProfiles"`
 }
 
-// Schema describes everything a client needs to edit vision_processor
+// Schema describes everything a client needs to edit ssl-vision-processor
 // settings without reading the C++: served as GET /api/schema.
 type Schema struct {
 	// Settings by dotted config.yml path, e.g. "thresholds.blobs".
@@ -83,7 +83,7 @@ func bound(v float64) *float64 { return &v }
 func rangeOf(lo, hi, step float64) *Range { return &Range{Min: lo, Max: hi, Step: step} }
 
 // settings mirrors src/Resources.cpp and src/driver/cameradriver.cpp: every
-// key vision_processor reads, its fallback, and whether applyTunables
+// key ssl-vision-processor reads, its fallback, and whether applyTunables
 // reloads it. Keep it in step with them.
 var settings = map[string]Setting{
 	"cam_id":           {Type: TypeInteger, Apply: ApplyDerived},

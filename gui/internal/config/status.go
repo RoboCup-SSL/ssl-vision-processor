@@ -78,7 +78,7 @@ func cameraStatus(doc Document, c Camera, live *vision.SSL_GeometryCameraCalibra
 		if locked, err := c.Calibration.Proto(); err == nil && liveKnown {
 			lockedRes := [2]int{int(locked.GetPixelImageWidth()), int(locked.GetPixelImageHeight())}
 			if lockedRes[0] > 0 && lockedRes[1] > 0 && !sameAspect(lockedRes, liveRes) {
-				warn(WarningCalibrationAspectMismatch, "Locked calibration was solved at %dx%d but the camera now reports %dx%d, a different aspect ratio. vision_processor can't rescale across aspect ratios; unlock and recalibrate.", lockedRes[0], lockedRes[1], liveRes[0], liveRes[1])
+				warn(WarningCalibrationAspectMismatch, "Locked calibration was solved at %dx%d but the camera now reports %dx%d, a different aspect ratio. ssl-vision-processor can't rescale across aspect ratios; unlock and recalibrate.", lockedRes[0], lockedRes[1], liveRes[0], liveRes[1])
 			}
 		}
 	}
@@ -95,7 +95,7 @@ func cameraStatus(doc Document, c Camera, live *vision.SSL_GeometryCameraCalibra
 		slices.Sort(unknown)
 
 		for _, path := range unknown {
-			warn(WarningUnknownSetting, "%s isn't a setting vision_processor reads, so it has no effect. Check the spelling.", path)
+			warn(WarningUnknownSetting, "%s isn't a setting ssl-vision-processor reads, so it has no effect. Check the spelling.", path)
 		}
 	}
 

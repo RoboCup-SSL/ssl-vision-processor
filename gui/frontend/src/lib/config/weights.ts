@@ -13,7 +13,7 @@ export interface Point {
   y: number;
 }
 
-// vision_processor's own fallback (Resources.cpp:202-203, colorconfig.go's
+// ssl-vision-processor's own fallback (Resources.cpp:202-203, colorconfig.go's
 // ReadColorConfig) -- what a color update uses when config.yml has neither
 // force set at all. "Restore defaults" puts the marker back here, not at
 // some arbitrary triangle centroid.

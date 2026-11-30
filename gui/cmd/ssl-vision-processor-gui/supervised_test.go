@@ -19,7 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// TestFakeVisionProcessor stands in for vision_processor under -runCameras: it notes
+// TestFakeVisionProcessor stands in for ssl-vision-processor under -runCameras: it notes
 // each start beside its config and runs until SIGTERM.
 func TestFakeVisionProcessor(t *testing.T) {
 	if os.Getenv("FAKE_VISION_PROCESSOR") != "1" {
@@ -44,7 +44,7 @@ func TestFakeVisionProcessor(t *testing.T) {
 }
 
 // An edit to a startup-only setting through the API restarts the camera's
-// vision_processor; an edit to a live one only rewrites its config.yml. The
+// ssl-vision-processor; an edit to a live one only rewrites its config.yml. The
 // fixture's camera 1 gets a config_path too, but opens camera 0's device, so
 // it's held back.
 func TestEditRestartsSupervisedVisionProcessor(t *testing.T) {
@@ -154,7 +154,7 @@ func TestRestartUnsupervisedIs404(t *testing.T) {
 }
 
 // A field change unlocks the camera's calibration, solved against the old
-// field, and restarts its vision_processor so it calibrates again.
+// field, and restarts its ssl-vision-processor so it calibrates again.
 func TestFieldChangeUnlocksAndRestarts(t *testing.T) {
 	t.Setenv("FAKE_VISION_PROCESSOR", "1")
 

@@ -67,7 +67,7 @@ type Store struct {
 
 // Options configures a Store.
 type Options struct {
-	// LocalCameras is a host that runs every camera's vision_processor
+	// LocalCameras is a host that runs every camera's ssl-vision-processor
 	// itself: every region gets a camera, each with this host as its instance
 	// and a config_path of its own (Document.AssignLocal), when loaded or
 	// edited.
@@ -583,7 +583,7 @@ func (s *Store) LockCalibration(camID int) (int64, error) {
 }
 
 // UnlockCalibration removes camID's locked calibration and stops publishing
-// any calibration for it, so its vision_processor calibrates the next time
+// any calibration for it, so its ssl-vision-processor calibrates the next time
 // it starts.
 func (s *Store) UnlockCalibration(camID int) (int64, error) {
 	rev, err := s.editCamera(camID, func(_ *Document, c *Camera) error {

@@ -48,7 +48,7 @@ const (
 )
 
 // crashingAfter is how many failed runs in a row make a supervised
-// vision_processor's crashes an alert: one can be a slow device, two is a loop.
+// ssl-vision-processor's crashes an alert: one can be a slow device, two is a loop.
 const crashingAfter = 2
 
 // Alert is one problem.
@@ -90,7 +90,7 @@ func Codes() []string {
 	return codes
 }
 
-// Network is what the host's sockets report, and the vision_processors it
+// Network is what the host's sockets report, and the ssl-vision-processors it
 // runs itself.
 type Network struct {
 	Vision            multicast.Status
@@ -107,13 +107,13 @@ type Network struct {
 	VideoDuplicates map[int][]multicast.Duplicate
 	// Conflicts are things claimed by more senders than they should be.
 	Conflicts []peers.Conflict
-	// Processes are the host's own vision_processors (-runCameras).
+	// Processes are the host's own ssl-vision-processors (-runCameras).
 	Processes []supervisor.Status
 }
 
 // conflictSeverity is how serious each kind of sender conflict is: a second
-// calibration or field geometry source changes what every vision_processor
-// uses, and two vision_processors announcing one instance name can't be told
+// calibration or field geometry source changes what every ssl-vision-processor
+// uses, and two ssl-vision-processors announcing one instance name can't be told
 // apart to configure; two game controllers or video streams only confuse what's shown, in
 // a lab. On a competition field Collect raises those to errors too: a match
 // can't run with two game controllers, and setup needs every camera's video.
@@ -146,7 +146,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 			add(Alert{
 				ID: "crashing-" + strconv.Itoa(p.CameraID), Code: CodeProcessCrashing, Severity: Error, CameraID: ptr(p.CameraID),
 				Params:  map[string]any{"crashes": p.Crashes, "exit": p.LastExit, "lastLine": last},
-				Message: fmt.Sprintf("Camera %d's vision_processor keeps exiting (%d times in a row, %s): %s", p.CameraID, p.Crashes, p.LastExit, last),
+				Message: fmt.Sprintf("Camera %d's ssl-vision-processor keeps exiting (%d times in a row, %s): %s", p.CameraID, p.Crashes, p.LastExit, last),
 			})
 		}
 
@@ -157,7 +157,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 		add(Alert{
 			ID: "device-" + strconv.Itoa(p.CameraID), Code: CodeDeviceConflict, Severity: Error, CameraID: ptr(p.CameraID),
 			Params:  map[string]any{"conflict": p.Conflict},
-			Message: fmt.Sprintf("Camera %d's vision_processor isn't started: %s.", p.CameraID, p.Conflict),
+			Message: fmt.Sprintf("Camera %d's ssl-vision-processor isn't started: %s.", p.CameraID, p.Conflict),
 		})
 	}
 
@@ -180,7 +180,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 
 		add(Alert{
 			ID: "no-camera-" + strconv.Itoa(c.CameraID), Code: CodeCameraNotSelected, Severity: severity, CameraID: ptr(c.CameraID),
-			Message: fmt.Sprintf("Camera %d has no camera driver chosen, so its vision_processor can't run.", c.CameraID),
+			Message: fmt.Sprintf("Camera %d has no camera driver chosen, so its ssl-vision-processor can't run.", c.CameraID),
 		})
 	}
 
@@ -273,7 +273,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 			case socket.kind == "gc":
 				severity = Error
 			case socket.status.LastHeard == nil && !doc.CompetitionField && !running(net.Processes):
-				// A lab where no vision_processor has been started yet.
+				// A lab where no ssl-vision-processor has been started yet.
 				severity = Caution
 			}
 
@@ -313,7 +313,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 			add(Alert{
 				ID: "team-height-" + color, Code: CodeTeamDefaultHeight, Severity: severity,
 				Params:  map[string]any{"color": color, "team": team, "issue": issue},
-				Message: fmt.Sprintf("The %s team's robots get vision_processor's default height: %s.", color, issueText[issue]),
+				Message: fmt.Sprintf("The %s team's robots get ssl-vision-processor's default height: %s.", color, issueText[issue]),
 			})
 		}
 	}
@@ -360,7 +360,7 @@ func Collect(doc config.Document, state config.State, net Network) []Alert {
 	return out
 }
 
-// Height issues: why a color's robots would get vision_processor's default
+// Height issues: why a color's robots would get ssl-vision-processor's default
 // height.
 const (
 	IssueNotInTable    = "notInTable"    // the game controller's team isn't in the table, no choice
@@ -376,7 +376,7 @@ var issueText = map[string]string{
 	IssueUnsaved:       "the height choice isn't saved yet",
 }
 
-// HeightIssue is why color's robots would get vision_processor's default
+// HeightIssue is why color's robots would get ssl-vision-processor's default
 // height, or "" if they have a known one.
 func HeightIssue(doc config.Document, state config.State, net Network, color string) string {
 	team := teamName(net, color)
@@ -495,7 +495,7 @@ func LastLine(output []string) string {
 	return ""
 }
 
-// running is whether the host is running any vision_processor itself: one
+// running is whether the host is running any ssl-vision-processor itself: one
 // announces itself every second, so silence then is a fault.
 func running(processes []supervisor.Status) bool {
 	return slices.ContainsFunc(processes, func(p supervisor.Status) bool { return p.State == supervisor.StateRunning })

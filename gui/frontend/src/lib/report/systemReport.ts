@@ -4,7 +4,7 @@
 // /api/config, if the user includes it) plus what the browser knows about
 // itself, and only ever downloaded or copied, never sent.
 //
-// vision_processor's own state (its logs, its announced config) isn't in it
+// ssl-vision-processor's own state (its logs, its announced config) isn't in it
 // yet.
 
 import { api, unwrap } from "../api";

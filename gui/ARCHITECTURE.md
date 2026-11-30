@@ -1,25 +1,25 @@
 # gui Architecture
 
-This document describes the design of `gui`, the Go host and browser UI for vision_processor. It covers the
-subsystem in this directory only. The C++ vision_processor and the Python scripts in `python/` are described in
+This document describes the design of `gui`, the Go host and browser UI for ssl-vision-processor. It covers the
+subsystem in this directory only. The C++ ssl-vision-processor and the Python scripts in `python/` are described in
 the root README and are not modified by this subsystem.
 
 `gui` replaces `python/geom_publisher.py` for anyone running it. It is a single Go binary with an embedded
-Svelte frontend. It owns the shared field geometry, absorbs camera calibrations from vision_processor instances
+Svelte frontend. It owns the shared field geometry, absorbs camera calibrations from ssl-vision-processor instances
 over multicast, and serves the frontend, a JSON API, and a WebSocket for live updates, all on one port.
 
 ## System overview
 
-A venue runs one or more vision_processor instances, one per camera, on the gui host's machine or others. Each
+A venue runs one or more ssl-vision-processor instances, one per camera, on the gui host's machine or others. Each
 exchanges SSL vision protocol messages with the host over the same multicast group the rest of the league uses. One
 on the host's own machine also shares files with it: debug images in `img/`, and its generated `config.yml`.
 
 ```mermaid
 graph LR
-    VP1["vision_processor cam 1"]
+    VP1["ssl-vision-processor cam 1"]
 
     subgraph Host machine
-        VP0["vision_processor cam 0"]
+        VP0["ssl-vision-processor cam 0"]
         FS[("shared filesystem\nimg/, config.yml")]
     end
 
@@ -39,10 +39,10 @@ graph LR
     GUI --> Browser
 ```
 
-The gui host does not talk to a vision_processor instance directly (with `-runCameras` it starts them, and hands
+The gui host does not talk to an ssl-vision-processor instance directly (with `-runCameras` it starts them, and hands
 each its config file). Both sides only ever speak to the multicast
 group, the same way any other league consumer would. This keeps the host interchangeable with the legacy
-`geom_publisher.py` service from the vision_processor's point of view. The browser talks to the gui host over
+`geom_publisher.py` service from the ssl-vision-processor's point of view. The browser talks to the gui host over
 HTTP and a WebSocket instead, covered under HTTP API and WebSocket protocol below.
 
 ## Process layout
@@ -106,14 +106,14 @@ before returning.
 | `internal/httpjson`                          | The JSON error body and its codes.                                                                                                                       |
 | `internal/origins`                           | Which browser pages and host names may use the API.                                                                                                      |
 | `internal/alerts`                            | Every problem the host can see: which, how serious, and the facts behind each.                                                                           |
-| `internal/discovery`                         | vision_processor instances, from their announces.                                                                                                        |
+| `internal/discovery`                         | ssl-vision-processor instances, from their announces.                                                                                                    |
 | `internal/livefield`                         | The latest detection frame per camera and tracked frame per autoref, for the Live Field page.                                                            |
 | `internal/detections`                        | Which camera_ids the vision socket hears, from which address, at what rate. Feeds the Camera Layout page.                                                |
 | `internal/referee`                           | The current match's teams, from the game controller, and their robot heights from `bot_heights_file`.                                                    |
 | `internal/snapshot`                          | Debug image listing and serving.                                                                                                                         |
 | `internal/video`                             | Live video: each camera's H.264 RTP stream relayed to browsers as fragmented MP4.                                                                        |
 | `internal/peers`                             | Names senders (IP, port, hostname) and logs and alerts when two of them claim one thing.                                                                 |
-| `internal/supervisor`                        | `-runCameras`: runs every camera's vision_processor and restarts it when a startup-only setting changes.                                                 |
+| `internal/supervisor`                        | `-runCameras`: runs every camera's ssl-vision-processor and restarts it when a startup-only setting changes.                                             |
 | `internal/v4l`                               | Lists this host's Video4Linux capture devices for the camera path picker.                                                                                |
 | `internal/logging`                           | slog setup: a coloured console handler, a rotating file handler, and the last warnings and errors kept in memory for the system report.                  |
 | `internal/buildinfo`                         | What the binary was built from: the git state of this repository and the proto submodule, stamped by the Makefile.                                       |
@@ -140,7 +140,7 @@ A calibration missing a required proto2 field is rejected with `proto.CheckIniti
 
 A received calibration is also rejected, and logged with its sender, unless it could be a real camera's
 (`geometry.CheckCalibration`): every number finite, a positive focal length, a unit rotation quaternion, a non-empty
-image, and the camera above the field. The host republishes what it absorbs every second, and a vision_processor
+image, and the camera above the field. The host republishes what it absorbs every second, and an ssl-vision-processor
 that receives a calibration for its camera skips calibrating and uses it, so one bad packet (a NaN, a test fixture,
 another host's mistake) would otherwise stop that camera until someone unlocked it by hand.
 
@@ -153,10 +153,10 @@ detections and video, each instance name, the game controller's referee messages
 publish once a second. A second sender is logged once when it appears (`several senders claim the same thing`,
 with each sender's IP, port, hostname from reverse DNS, and whether it's this machine) and again when it's gone,
 and served as a `sender_conflict` alert on `network.state`/`GET /api/network`: an error for calibration,
-field geometry and instance names, a warning for the game controller and video, and an error for every kind on a competition field. Two vision_processors on one
+field geometry and instance names, a warning for the game controller and video, and an error for every kind on a competition field. Two ssl-vision-processors on one
 machine both send from the vision port, so they share an address and can't be told apart this way.
 
-A vision_processor's video streamer opens a new port whenever the streamed view changes size, so for video a sender
+An ssl-vision-processor's video streamer opens a new port whenever the streamed view changes size, so for video a sender
 that stops as another begins on its IP is the same program; two that keep sending are a conflict.
 
 Every endpoint also notes which interface each packet arrives on. One sender heard on several at once (two
@@ -167,16 +167,16 @@ count towards the conflict alert.
 
 ## Discovery
 
-vision_processor announces itself on the vision group about once a second, as an `SSL_WrapperPacket` with `config`
+ssl-vision-processor announces itself on the vision group about once a second, as an `SSL_WrapperPacket` with `config`
 set. `internal/discovery` keeps the latest per `SSL_VPConfig.instance`: live while heard within 3 s, forgotten after
 30 s. `GET /api/instances` and `instances.state` serve them; no page shows them yet. Two senders of one instance name
 are a `sender_conflict`. Packets are told apart by `config` being present, not by `source`: the host's own geometry
-packets have the same `source`. vision_processor builds its announce once, at startup, and sends it between frames, so
+packets have the same `source`. ssl-vision-processor builds its announce once, at startup, and sends it between frames, so
 one whose camera blocks doesn't announce, and a reloaded config isn't reflected.
 
 ## Configuration: vision.yml
 
-`vision.yml` is the one file the host owns. It holds the field template, shared `defaults` in vision_processor's
+`vision.yml` is the one file the host owns. It holds the field template, shared `defaults` in ssl-vision-processor's
 own `config.yml` layout, and a `cameras` list keyed by `camera_id`. Each camera carries its own overrides, its
 corner picker `seed` (corners plus the image resolution and slot they were picked at), optionally a locked
 `calibration`, and a GUI-only video `display` orientation. `layout.camera_count` (1, 2 or 4) splits the field into
@@ -195,7 +195,7 @@ sequenceDiagram
     participant Store as config.Store
     participant Geometry
     participant Disk as vision.yml
-    participant VP as vision_processor
+    participant VP as ssl-vision-processor
 
     Browser->>Store: PUT /api/config (working document)
     Store->>Geometry: ApplyConfig, SetLocked
@@ -213,36 +213,36 @@ the run changed, and that had unsaved changes or an edit the host never got, sho
 whether to put its own back (`keepLostWork` in `config.svelte.ts`). Once one page has, the others with the same
 document stop asking.
 
-A vision_processor skips calibrating at startup only if the geometry packet it receives already holds a
+An ssl-vision-processor skips calibrating at startup only if the geometry packet it receives already holds a
 calibration for its camera. Publishing locked calibrations is what keeps a restart of either side from triggering
-a recalibration. Unlocking stops publishing that camera's calibration. A running vision_processor keeps the model
+a recalibration. Unlocking stops publishing that camera's calibration. A running ssl-vision-processor keeps the model
 it already has, since the protocol has no way to ask for a live recalibration, so it recalibrates on its next
 restart.
 
-Until vision_processor accepts configuration over the network, a camera with a `config_path` gets its
+Until ssl-vision-processor accepts configuration over the network, a camera with a `config_path` gets its
 `config.yml` regenerated from `vision.yml` on every change, written only when the content differs. The file
 starts with a header saying it is generated. `reloadConfigIfChanged()` in `src/Resources.cpp` hot reloads
 `thresholds`, `tracking`, `color`, and `debug` every half second, but never `geometry`, `camera`, `network`, or
 `stream`. Changes to those take effect when the instance restarts.
 
 With `-runCameras`, the host also runs those instances itself (`internal/supervisor`), one per `config_path`,
-using the `vision_processor` it finds on `PATH` at startup; it exits if there is none. A host runs every camera or
+using the `ssl-vision-processor` it finds on `PATH` at startup; it exits if there is none. A host runs every camera or
 none, so in this mode every camera gets a `config_path`: `Document.AssignConfigPaths` names it `cam<id>.yml` (or
 `cam<id>-2.yml` and so on if taken) whenever a document is loaded or edited without one. One assigned on load shows
 as an unsaved change. Two cameras can't share a `config_path`. Each process runs in its own directory,
 `run/cam<id>` in the state folder, with `img` there linking to `cam<id>` in `-imgDir`, so the debug files
-vision_processor writes relative to its working directory never collide or land in the config folder. Its own image
+ssl-vision-processor writes relative to its working directory never collide or land in the config folder. Its own image
 folder matters because not every file it writes to `img/` is prefixed by camera_id; the snapshot routes read both
 `-imgDir` and its `cam<id>` folders. It gets its config file's full path,
 and the rendered file names `bot_heights_file` by its full path too.
 
-Before starting anything, the supervisor compares the cameras' capture devices, with vision_processor's fallbacks
+Before starting anything, the supervisor compares the cameras' capture devices, with ssl-vision-processor's fallbacks
 filled in (`Document.CaptureDevice`: OPENCV opens `/dev/video<id>` when no device is named, other drivers their
 `id`-th camera) and device paths resolved through symlinks. A camera whose device a lower camera_id already uses is
 held, not started: state `conflict`, a `device_conflict` alert, and a 409 from its restart route. It starts on its own
 once its device changes. `Document.Validate` already rejects two cameras on one device on the same `instance`; this
 also catches cameras on different instances, and two names for one device node. A camera with no driver chosen (DUMMY, which today's
-vision_processor exits on) is held too: state `no_camera`, a `camera_not_selected` alert, and a 409 `no_camera`. A
+ssl-vision-processor exits on) is held too: state `no_camera`, a `camera_not_selected` alert, and a 409 `no_camera`. A
 daemon holding a camera is out of
 scope: the process's own output says the device is busy.
 
@@ -250,11 +250,11 @@ It watches the store like any other subscriber: on each change it renders every 
 config and compares it with what each process was started with. A difference in a setting the schema marks `live`
 or `host` needs nothing more, since the file is already rewritten; any other difference (startup-only, derived,
 or unknown) restarts the process once edits have been quiet for a second, so a slider drag restarts it once.
-Stopping is SIGTERM, then SIGKILL after 3 s, since vision_processor only checks for SIGTERM between frames. A
+Stopping is SIGTERM, then SIGKILL after 3 s, since ssl-vision-processor only checks for SIGTERM between frames. A
 process that exits on its own is started again: after 1 s for a clean exit, doubling per crash in a row up to
 30 s. A change to the field or its optional lines restarts every supervised camera to recalibrate: between
 stopping the process and starting it again, the host unlocks the camera's calibration and drops the one it last
-received, since vision_processor skips calibrating when the geometry packet already holds one for its camera.
+received, since ssl-vision-processor skips calibrating when the geometry packet already holds one for its camera.
 `processes.state` and `GET /api/processes` carry each one's state, pending restart keys, last exit, and last
 lines of output; `POST /api/processes/{id}/restart` restarts one at once.
 
@@ -279,21 +279,21 @@ it bumps no revision, so the GUI reads it from `config.state`. Its wizard opens 
 dialog, which allows saving with no changes so the defaults can be accepted.
 
 The host's own sockets use the shared `defaults.network` block (`vision_ip`, `vision_port`, `gc_ip`, `gc_port`),
-with vision_processor's defaults for missing keys. Each is a `multicast.Endpoint`. When an edit changes an
+with ssl-vision-processor's defaults for missing keys. Each is a `multicast.Endpoint`. When an edit changes an
 address, the endpoint closes its sockets and opens new ones on the new address straight away. A multicast
 address joins the group. Any other IPv4 address, normally a broadcast address for switches whose IGMP snooping
-drops multicast, listens on the port instead; vision_processor handles broadcast too, since its socket sets
+drops multicast, listens on the port instead; ssl-vision-processor handles broadcast too, since its socket sets
 `SO_BROADCAST`. The Network page offers the standard, backup (port + 10), legacy (10005), and broadcast choices,
 warns about addresses that aren't multicast or broadcast, and notes non-standard and privileged (below
-`ip_unprivileged_port_start`) choices when extra tooltips are on. vision_processor reads the same block, but only
+`ip_unprivileged_port_start`) choices when extra tooltips are on. ssl-vision-processor reads the same block, but only
 at startup.
 
 The autoref tracker socket uses the top-level `tracker` block (`ip`, `port`, default 224.5.23.2:10010) instead,
-since no vision_processor listens for tracker output. It is never rendered into a camera's `config.yml`. It may
+since no ssl-vision-processor listens for tracker output. It is never rendered into a camera's `config.yml`. It may
 share the vision group's IP, which is the standard setup, but not its address and port. A silent tracker socket
 raises no alert, since running without an autoref is normal; one that can't open does.
 
-Which interfaces the host's own sockets use is `host.interfaces`, a section no vision_processor reads, since
+Which interfaces the host's own sockets use is `host.interfaces`, a section no ssl-vision-processor reads, since
 interface names only mean something on one machine. `auto` (the default) uses interfaces that are up, have
 carrier, support multicast, and have an IPv4 address, and skips loopback and virtual ones (Docker and VM bridges,
 VPN tunnels); it is re-evaluated every second. Otherwise `skip` is a blacklist. With nothing
@@ -309,11 +309,11 @@ when the problem changes. The host also notices a suspend: each second it compar
 counting while suspended, with `CLOCK_MONOTONIC`, which doesn't. Neither jumps for NTP or clock changes, so a gap
 means the machine slept, and every socket is reopened.
 
-The Camera page edits each camera's `camera:` block, shown with vision_processor's own fallbacks applied
+The Camera page edits each camera's `camera:` block, shown with ssl-vision-processor's own fallbacks applied
 (`src/driver/cameradriver.cpp`; an unset driver means SPINNAKER; a new config says DUMMY, the protocol's "no camera"). Controls follow the driver: an index for
 SPINNAKER, MVIMPACT and DC1394, plus a serial number for SPINNAKER, a path for OPENCV, gamma hidden for
 MVIMPACT, and the OUTDOOR and INDOOR auto white balance profiles only for SPINNAKER. The serial and the path are
-both `device`, written in place of its former name `path`, which still reads. vision_processor reads `camera:`
+both `device`, written in place of its former name `path`, which still reads. ssl-vision-processor reads `camera:`
 only at startup. Validation rejects what it
 would misread instead of refusing: an unknown driver (fatal at startup) and any white balance string other than
 OUTDOOR or INDOOR (it treats every other string as INDOOR).
@@ -364,7 +364,7 @@ reload, lock, unlock) answers `{"revision": n}` with the new revision as its `ET
 merge, `null` removes a key, and arrays (`cameras`) are replaced whole. PATCH is the safer write for a client that
 doesn't model the whole document: PUT replaces it, so a key the client dropped is removed.
 
-Some document keys only matter to this GUI and no vision_processor reads them: a camera's `display` (video
+Some document keys only matter to this GUI and no ssl-vision-processor reads them: a camera's `display` (video
 orientation) and `seed.goalSideMarker` (which corner marker was picked). Other clients should leave them as they
 are. `teams` and `competitionField` are read by the host's alerts, and `tracker` by its tracker socket. Each `Change` in `config.state` has both `path`
 (vision.yml's spelling, `field.field_width`) and `jsonPath` (the JSON document's, `field.fieldWidth`); in both,
@@ -373,7 +373,7 @@ are. `teams` and `competitionField` are read by the host's alerts, and `tracker`
 `calibration.camera` keep proto field names (`pixel_image_width`), matching how they're stored in vision.yml.
 
 "Host-local" endpoints describe the machine running the host, and only describe a camera when its
-vision_processor runs on the same machine: device paths and debug images aren't available for remote instances.
+ssl-vision-processor runs on the same machine: device paths and debug images aren't available for remote instances.
 
 Browser pages from other origins are handled by `internal/origins`. The host's own pages are always allowed. In a
 lab, so is any page served from this network: `localhost`, a loopback, private or link-local IP, a `.local` name, or
@@ -417,7 +417,7 @@ status comes from the network rather than the store.
 `network.state` carries each multicast socket's address and what it has heard there: vision detection packets
 (the host's own looped back geometry doesn't count), game controller referee messages, and autoref tracker packets. It is published once per
 second and on every config change.
-`processes.state` carries the vision_processors the host runs (`-runCameras`), on every state change and once per
+`processes.state` carries the ssl-vision-processors the host runs (`-runCameras`), on every state change and once per
 second; an empty list without `-runCameras`.
 `live-field.state` carries the latest detection frame from each camera (by camera_id and sender) and the latest
 tracked frame from each autoref (by the uuid it sends), as canonical protojson inside a small envelope with each
@@ -425,7 +425,7 @@ source's rate and receive time and the host's clock (`at`), so a client can tell
 senders' clocks. Detections are in mm, tracked frames in m. A source silent for a second is listed without a frame,
 and dropped after 30 s. It is published at up to 60 Hz, only while someone subscribes and something new arrived (and
 once a second otherwise); `GET /api/live-field` returns the same snapshot.
-`instances.state` carries every vision_processor heard announcing itself (`internal/discovery`), once per second and
+`instances.state` carries every ssl-vision-processor heard announcing itself (`internal/discovery`), once per second and
 on every config change; the same as `GET /api/instances`.
 `alerts.state` carries every problem the host can see (`internal/alerts`), on the same schedule: a stable `id`,
 a `code`, a `severity` (`error`, `warning`, `caution`), an optional `cameraId`, the facts behind it as `params`,
@@ -438,7 +438,7 @@ value once it catches up, never a growing backlog of stale ones.
 
 ## Live video
 
-Each vision_processor multicasts H.264 over RTP (`src/rtpstreamer.cpp`) to `ip_base_prefix + (ip_base_end +
+Each ssl-vision-processor multicasts H.264 over RTP (`src/rtpstreamer.cpp`) to `ip_base_prefix + (ip_base_end +
 cam_id):port` from its `stream` settings, 224.5.23.100+id:10100 by default. `internal/video` relays it without
 re-encoding. A camera's socket opens on its first viewer and closes 5 s after its last. Like every endpoint it
 hears only its own group, so cameras sharing port 10100 don't mix, with a 4 MB receive buffer for a keyframe's
@@ -469,7 +469,7 @@ regenerates them as an ordinary build prerequisite. See `gui/DEVELOPMENT.md` for
 - **Host owned config push.** Diffing an instance's announced config against a desired one and pushing the
   difference, rather than regenerating a local `config.yml` as the host does today. This also needs a way to ask
   a running instance to recalibrate.
-- **Remote snapshots.** `internal/snapshot` assumes the gui host and the vision_processor instance share a
+- **Remote snapshots.** `internal/snapshot` assumes the gui host and the ssl-vision-processor instance share a
   filesystem. Live video (above) works remotely, but the full-resolution snapshots the corner picker needs do not.
 - **Translation (i18n), planned for v2.1.** User-facing text moving into one catalog per language, looked up by
   key. Until then the text stays English and in the source.

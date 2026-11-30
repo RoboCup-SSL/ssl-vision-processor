@@ -1,8 +1,8 @@
 // Geometry for the corner picker's four line corners (CornerPicker.svelte).
-// Only the first one matters to vision_processor (see the note there), but
+// Only the first one matters to ssl-vision-processor (see the note there), but
 // the picker draws them as a polygon in list order, so the other three must
 // go around the quadrilateral, not cross it. It also draws the goals and
-// penalty areas through them, as vision_processor would read them.
+// penalty areas through them, as ssl-vision-processor would read them.
 
 import type { FieldSlice } from "./fieldSplit";
 import type { FieldConfig } from "./apiTypes";
@@ -34,7 +34,7 @@ export function aroundFirst(points: Point[]): Point[] {
   return rotateTo(sorted, sorted.indexOf(first));
 }
 
-// The corners in the order vision_processor matches them to its region's
+// The corners in the order ssl-vision-processor matches them to its region's
 // field corners (minX,minY), (minX,maxY), (maxX,maxY), (maxX,minY): the first
 // one first, the rest clockwise on screen (GeomModel.cpp's cornerCalibration,
 // isClockwiseConvexQuadrilateral and PointGeometryFit).

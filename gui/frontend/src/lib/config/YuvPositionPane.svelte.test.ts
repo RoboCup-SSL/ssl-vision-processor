@@ -17,7 +17,7 @@ import {
 } from "../testing/dom";
 import YuvHarness from "../testing/YuvHarness.svelte";
 
-// vision_processor's fallback colors, as /api/schema has them.
+// ssl-vision-processor's fallback colors, as /api/schema has them.
 const FALLBACK: Record<ColorClass, [number, number, number]> = {
   yellow: [255, 128, 0],
   blue: [0, 128, 255],
@@ -181,7 +181,7 @@ describe("YuvPositionPane", () => {
     expect(readout().y).toBe(y);
   });
 
-  it("restores the selected color to vision_processor's, as an undoable step", async () => {
+  it("restores the selected color to ssl-vision-processor's, as an undoable step", async () => {
     render(YuvHarness, { colors: colors(), selectedClass: "orange" });
     await fireEvent.click(button("Restore selected color"));
 

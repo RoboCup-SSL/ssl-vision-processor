@@ -60,13 +60,13 @@ export const app = {
     // The "Vision processors" heading's tooltip.
     instancesHelp:
       "One row per camera role, not per machine: a host running all 4 cameras of a quad setup appears here 4 times. From vision.yml's cameras list.",
-    // The status dot of a vision_processor the host runs itself.
+    // The status dot of an ssl-vision-processor the host runs itself.
     process: {
-      running: "vision_processor running",
-      starting: "vision_processor starting",
-      failing: "vision_processor keeps exiting",
-      held: "vision_processor not started: device in use",
-      noCamera: "vision_processor not started: no camera selected",
+      running: "ssl-vision-processor running",
+      starting: "ssl-vision-processor starting",
+      failing: "ssl-vision-processor keeps exiting",
+      held: "ssl-vision-processor not started: device in use",
+      noCamera: "ssl-vision-processor not started: no camera selected",
     },
   },
 

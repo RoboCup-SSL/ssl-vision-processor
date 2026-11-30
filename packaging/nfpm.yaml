@@ -1,4 +1,4 @@
-# vision_processor's .deb, built by nfpm (pinned in this folder's go.mod) inside
+# ssl-vision-processor's .deb, built by nfpm (pinned in this folder's go.mod) inside
 # an Ubuntu build container: packaging/build-deb.sh. build-in-container.sh
 # fills in the @...@ values, since nfpm only expands the environment in a few
 # fields, and replaces the @SHLIBS@ line with the libraries the binary links
@@ -20,7 +20,7 @@ homepage: https://github.com/RoboCup-SSL/ssl-vision-processor
 license: Apache-2.0
 description: |-
   SSL Vision Processor, the RoboCup SSL's camera processing
-  vision_processor finds the robots and the ball in one camera's picture and
+  ssl-vision-processor finds the robots and the ball in one camera's picture and
   publishes their positions, and a debug video stream, over multicast. It
   replaces ssl-vision's processing.
   .
@@ -42,8 +42,8 @@ depends:
   - debconf (>= 0.5) | debconf-2.0
 
 contents:
-  - src: "@STAGE@/vision_processor"
-    dst: /usr/bin/vision_processor
+  - src: "@STAGE@/ssl-vision-processor"
+    dst: /usr/bin/ssl-vision-processor
     file_info:
       mode: 0755
   - src: ssl-vision-processor-cameras
@@ -113,8 +113,8 @@ contents:
     dst: /usr/share/doc/ssl-vision-processor/examples/config-minimal.yml
     file_info:
       mode: 0644
-  - src: "@STAGE@/vision_processor.1.gz"
-    dst: /usr/share/man/man1/vision_processor.1.gz
+  - src: "@STAGE@/ssl-vision-processor.1.gz"
+    dst: /usr/share/man/man1/ssl-vision-processor.1.gz
     file_info:
       mode: 0644
   - src: "@STAGE@/ssl-vision-processor-cameras.1.gz"

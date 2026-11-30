@@ -9,7 +9,7 @@ import (
 )
 
 // CheckCalibration reports why calib can't be a real camera's calibration,
-// or nil. Publishing one that isn't makes every vision_processor for that
+// or nil. Publishing one that isn't makes every ssl-vision-processor for that
 // camera skip calibrating and use it, so a NaN, a test fixture or another
 // host's mistake would stop that camera for good.
 func CheckCalibration(calib *vision.SSL_GeometryCameraCalibration) error {

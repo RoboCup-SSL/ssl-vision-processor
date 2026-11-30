@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Runs in the build container, from build-deb.sh: compiles vision_processor
+# Runs in the build container, from build-deb.sh: compiles ssl-vision-processor
 # against this release's libraries, packages it, and checks the package with
 # lintian. /src is the checkout, read-only; the .deb goes to /out.
 
@@ -21,18 +21,18 @@ tar -C /src -cf - CMakeLists.txt cmake kernel src proto tools | tar -C "$work" -
 cmake -S "$work" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DTOOLCHAIN_CHECK=OFF \
 	-DNATIVE_ARCH=OFF -DCMAKE_CXX_FLAGS="-march=$baseline" \
 	-DWITH_SPINNAKER=OFF -DWITH_MVIMPACT=OFF -DWITH_DC1394=ON >/dev/null
-if ! cmake --build "$work/build" --target vision_processor -j"$(nproc)" >"$work/build.log" 2>&1; then
+if ! cmake --build "$work/build" --target ssl-vision-processor -j"$(nproc)" >"$work/build.log" 2>&1; then
 	cat "$work/build.log" >&2
 	exit 1
 fi
 
-install -m 0755 "$work/build/vision_processor" "$stage/vision_processor"
-strip --strip-unneeded --remove-section=.comment "$stage/vision_processor"
-if readelf -lW "$stage/vision_processor" | grep -q 'GNU_STACK.*RWE'; then
+install -m 0755 "$work/build/ssl-vision-processor" "$stage/ssl-vision-processor"
+strip --strip-unneeded --remove-section=.comment "$stage/ssl-vision-processor"
+if readelf -lW "$stage/ssl-vision-processor" | grep -q 'GNU_STACK.*RWE'; then
 	echo "build-in-container: the binary has an executable stack" >&2
 	exit 1
 fi
-readelf -d "$stage/vision_processor" | grep -q 'libdc1394' || {
+readelf -d "$stage/ssl-vision-processor" | grep -q 'libdc1394' || {
 	echo "build-in-container: built without FireWire (DC1394) support" >&2
 	exit 1
 }
@@ -49,7 +49,7 @@ fill() {
 }
 
 fill /src/packaging/changelog | gzip -9n >"$stage/changelog.gz"
-for page in vision_processor ssl-vision-processor-cameras; do
+for page in ssl-vision-processor ssl-vision-processor-cameras; do
 	gzip -9n <"/src/packaging/$page.1" >"$stage/$page.1.gz"
 done
 
@@ -58,8 +58,8 @@ done
 # a debian/control, and the binary in the package's folder.
 mkdir -p "$work/shlibs/debian/ssl-vision-processor/usr/bin"
 printf 'Source: ssl-vision-processor\n\nPackage: ssl-vision-processor\nArchitecture: any\n' >"$work/shlibs/debian/control"
-cp "$stage/vision_processor" "$work/shlibs/debian/ssl-vision-processor/usr/bin/"
-shlibs=$(cd "$work/shlibs" && dpkg-shlibdeps -O debian/ssl-vision-processor/usr/bin/vision_processor)
+cp "$stage/ssl-vision-processor" "$work/shlibs/debian/ssl-vision-processor/usr/bin/"
+shlibs=$(cd "$work/shlibs" && dpkg-shlibdeps -O debian/ssl-vision-processor/usr/bin/ssl-vision-processor)
 shlibs=${shlibs#shlibs:Depends=}
 printf '%s\n' "$shlibs" | sed 's/, /\n/g' | sed 's/^\(.*\)$/  - "\1"/' >"$work/shlibs.yaml"
 

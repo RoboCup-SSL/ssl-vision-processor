@@ -91,7 +91,7 @@ describe("WeightTriangle", () => {
     });
   });
 
-  it("restores vision_processor's default weights", async () => {
+  it("restores ssl-vision-processor's default weights", async () => {
     render(WeightTriangle, {});
     await drag({ x: 50, y: 50 }, { x: 50, y: 6 });
     await fireEvent.click(

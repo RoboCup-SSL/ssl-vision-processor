@@ -1,12 +1,12 @@
-.\" vision_processor's man page, installed by the ssl-vision-processor package.
-.TH VISION_PROCESSOR 1 "" "ssl-vision-processor" "RoboCup SSL"
+.\" ssl-vision-processor's man page, installed by the ssl-vision-processor package.
+.TH SSL-VISION-PROCESSOR 1 "" "ssl-vision-processor" "RoboCup SSL"
 .SH NAME
-vision_processor \- RoboCup SSL camera processing for one camera
+ssl-vision-processor \- RoboCup SSL camera processing for one camera
 .SH SYNOPSIS
-.B vision_processor
+.B ssl-vision-processor
 .RI [ config.yml ]
 .SH DESCRIPTION
-.B vision_processor
+.B ssl-vision-processor
 reads one camera, finds the robots and the ball in its picture, and publishes
 their positions over multicast as SSL vision packets, with a debug video
 stream. Run one per camera.
@@ -38,7 +38,7 @@ or
 Its log:
 .BR "journalctl -u ssl-vision-processor@N" .
 .SH OPENCL
-.B vision_processor
+.B ssl-vision-processor
 needs an OpenCL driver. It takes the first GPU it finds, on any platform, and
 otherwise any device, such as PoCL on the CPU, which works but is much slower.
 Its log says which: the

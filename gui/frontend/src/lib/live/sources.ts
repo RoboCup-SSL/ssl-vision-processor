@@ -1,4 +1,4 @@
-// The Live Field's sources: the vision_processors' raw detections (one
+// The Live Field's sources: the ssl-vision-processors' raw detections (one
 // source, made of every camera heard) and each autoref's tracker, found by
 // what the host hears on the tracker group.
 import type { SSL_DetectionFrameJson } from "../../proto/vision/ssl_vision_detection_pb";
@@ -100,7 +100,7 @@ export function layersOf(
 }
 
 // A camera's processing time: capture to send, both by the
-// vision_processor's own clock, in ms.
+// ssl-vision-processor's own clock, in ms.
 export function processingMs(camera: LiveFieldCamera): number | null {
   const frame: SSL_DetectionFrameJson | undefined = camera.frame;
   const sent = Number(frame?.tSent);

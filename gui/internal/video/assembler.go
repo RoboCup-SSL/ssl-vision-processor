@@ -1,4 +1,4 @@
-// Package video bridges a vision_processor's H.264 RTP stream to browsers:
+// Package video bridges an ssl-vision-processor's H.264 RTP stream to browsers:
 // it reassembles frames from the multicast RTP packets, repackages them as
 // fragmented MP4 without transcoding, and fans the result out to WebSocket
 // viewers, who play it through Media Source Extensions.
@@ -24,7 +24,7 @@ const (
 // A lost packet ruins the frame it belongs to, and every frame after it until
 // the next keyframe, since they're predicted from it. So on a sequence gap it
 // drops frames until a keyframe arrives rather than passing on a corrupt
-// picture. A new SSRC means the encoder restarted (vision_processor does this
+// picture. A new SSRC means the encoder restarted (ssl-vision-processor does this
 // whenever the streamed view changes size), which starts over the same way.
 //
 // A packet at or behind the newest one is ignored: it's a copy (the stream

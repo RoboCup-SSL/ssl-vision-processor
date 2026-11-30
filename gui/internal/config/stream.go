@@ -8,15 +8,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Stream is where a camera's vision_processor sends its live H.264 video, from
-// its config.yml-layout stream: block. vision_processor builds the address
+// Stream is where a camera's ssl-vision-processor sends its live H.264 video, from
+// its config.yml-layout stream: block. ssl-vision-processor builds the address
 // as ip_base_prefix + (ip_base_end + cam_id) : port (src/Resources.cpp).
 type Stream struct {
 	Active  bool
 	Address string
 }
 
-// defaultStream is vision_processor's fallbacks (Resources.cpp) for keys the
+// defaultStream is ssl-vision-processor's fallbacks (Resources.cpp) for keys the
 // stream block leaves out.
 var defaultStream = struct {
 	prefix    string
@@ -24,7 +24,7 @@ var defaultStream = struct {
 }{prefix: "224.5.23.", end: 100, port: 10100}
 
 // streamBlock is the YAML shape of a stream: block. Pointers tell a missing
-// key (use vision_processor's fallback) from a zero one.
+// key (use ssl-vision-processor's fallback) from a zero one.
 type streamBlock struct {
 	Active       *bool   `yaml:"active"`
 	IPBasePrefix *string `yaml:"ip_base_prefix"`

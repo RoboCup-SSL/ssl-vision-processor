@@ -1,7 +1,7 @@
 name: Release
 
 # Pushing a v* tag builds that version of the GUI host (the static binary, its
-# tarball and .deb packages) and of vision_processor (a .deb per Ubuntu LTS),
+# tarball and .deb packages) and of ssl-vision-processor (a .deb per Ubuntu LTS),
 # with SHA256SUMS, as a draft GitHub Release. Only
 # maintainers see a draft: install it, then publish it by hand. A tag with a
 # suffix (v2.0.0-alpha.1, -rc.1) is marked as a pre-release.
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   cv:
-    name: Release (vision_processor, Ubuntu ${{ matrix.release }})
+    name: Release (ssl-vision-processor, Ubuntu ${{ matrix.release }})
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -44,7 +44,7 @@ jobs:
 
   gui:
     name: Release (gui)
-    # Drafts the release with every package, so it waits for vision_processor's.
+    # Drafts the release with every package, so it waits for ssl-vision-processor's.
     needs: cv
     runs-on: ubuntu-24.04
     steps:

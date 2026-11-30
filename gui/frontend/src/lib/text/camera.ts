@@ -6,15 +6,15 @@ export const camera = {
   heading: "Camera settings",
   // The banner above the video. `backticks` show as code.
   restartBanner: (camera: number): string =>
-    `These apply when cam ${String(camera)}'s vision_processor restarts: it reads \`camera:\` only at startup.`,
+    `These apply when cam ${String(camera)}'s ssl-vision-processor restarts: it reads \`camera:\` only at startup.`,
   writesTo: (path: string): string => `The host writes them to \`${path}\`.`,
   noConfigPath:
     "This camera has no `config_path`, so the host doesn't write its config file; copy these to it by hand.",
-  // The host's own vision_processor for this camera (gui started with
+  // The host's own ssl-vision-processor for this camera (gui started with
   // -runCameras).
   process: {
     banner: (camera: number): string =>
-      `The host runs cam ${String(camera)}'s vision_processor and restarts it when a setting it reads only at startup changes.`,
+      `The host runs cam ${String(camera)}'s ssl-vision-processor and restarts it when a setting it reads only at startup changes.`,
     state: {
       running: "Running",
       restarting: "Restarting",
@@ -43,11 +43,11 @@ export const camera = {
   noInstance: SELECT_INSTANCE,
 
   driver: [
-    "SPINNAKER, MVIMPACT and DC1394 need vision_processor built with their SDKs.",
+    "SPINNAKER, MVIMPACT and DC1394 need ssl-vision-processor built with their SDKs.",
     "A file without a driver means SPINNAKER. New configurations start with no camera selected.",
   ],
   noDriver:
-    "Choose the driver for this camera. Its vision_processor can't run without one.",
+    "Choose the driver for this camera. Its ssl-vision-processor can't run without one.",
   cameraIndex: ["Position in the SDK's camera list, in detection order."],
   serial: [
     "Stays with the camera, where the index shifts when another camera is missing. List them with build/spinnaker_probe --list.",
@@ -90,7 +90,7 @@ export const camera = {
       "At or above the frame time (33 ms at 30 fps) the frame rate drops.",
     ],
     opencv: [
-      "V4L2 sets exposure in 100 µs steps. The host writes config.yml in the unit vision_processor's OpenCV driver expects (5000 µs is 0.05).",
+      "V4L2 sets exposure in 100 µs steps. The host writes config.yml in the unit ssl-vision-processor's OpenCV driver expects (5000 µs is 0.05).",
     ],
     sdk: [
       "The host writes config.yml in milliseconds, the unit this driver reads.",
@@ -117,12 +117,12 @@ export const camera = {
       "Below 1 evens out bright and dark areas; above 1 adds color contrast.",
     ],
     opencv: [
-      "V4L2 counts gamma × 100 and vision_processor sends the file's value unscaled, so 100 here is a gamma of 1.0.",
+      "V4L2 counts gamma × 100 and ssl-vision-processor sends the file's value unscaled, so 100 here is a gamma of 1.0.",
       "Placeholder range: the UC70 dev camera's 100-300.",
     ],
     sdk: [PLACEHOLDER_RANGE],
     opencvIgnored:
-      "vision_processor's OpenCV driver currently ignores gamma other than 1.0 (opencvdriver.cpp:43 checks the wrong way round).",
+      "ssl-vision-processor's OpenCV driver currently ignores gamma other than 1.0 (opencvdriver.cpp:43 checks the wrong way round).",
   },
 
   whiteBalance: {

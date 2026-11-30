@@ -1,4 +1,4 @@
-// vision_processor's thresholds:, tracking: and debug: settings, edited in
+// ssl-vision-processor's thresholds:, tracking: and debug: settings, edited in
 // vision.yml's defaults so every camera shares them. Fallbacks, ranges, and which keys need
 // a restart come from the host's schema.
 import { without } from "./util";
@@ -46,7 +46,7 @@ export const ADVANCED: Record<
 };
 
 export interface AdvancedSpec {
-  // vision_processor's fallback when the key is unset.
+  // ssl-vision-processor's fallback when the key is unset.
   fallback: number;
   // The slider's range; the number box takes anything valid.
   min: number;
@@ -78,7 +78,7 @@ function block(name: Block): Record<string, unknown> | undefined {
     : undefined;
 }
 
-// The shared value, or undefined when vision_processor's fallback applies.
+// The shared value, or undefined when ssl-vision-processor's fallback applies.
 export function advancedValue(s: AdvancedSetting): number | undefined {
   const v = block(s.block)?.[s.key];
 

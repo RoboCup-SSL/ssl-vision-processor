@@ -57,14 +57,14 @@ internal/
   geometry/    live field template + published calibrations + 1Hz publish loop
   multicast/   vision + game controller + tracker sockets, interface selection,
                reopened on address/interface changes
-  discovery/   vision_processor instances from their SSL_VPConfig announces
+  discovery/   ssl-vision-processor instances from their SSL_VPConfig announces
   api/         typed routes + the OpenAPI spec (/api/openapi.json, /api/docs)
   hub/         topic pub/sub + the /ws handler
   livefield/   latest detection + autoref tracked frames for the Live Field page
   snapshot/    debug image listing/serving
   video/       live video: RTP H.264 -> fMP4 over /ws/video/{id} for MSE
   v4l/         this host's capture devices, for the camera path picker
-  supervisor/  -runCameras: runs a vision_processor per config_path, restarting
+  supervisor/  -runCameras: runs an ssl-vision-processor per config_path, restarting
                it on startup-only setting changes (config.RestartKeys); holds
                a camera whose device another already uses
   logging/     slog setup: tint console + lumberjack file, plus the last 50
@@ -180,15 +180,15 @@ records edits made outside the GUI so the browser can offer load-or-overwrite.
 Comments in `vision.yml` are not preserved on save; it's machine-written.
 
 **Calibrations are locked explicitly, never auto-persisted.** A camera's
-published calibration is its locked one, else the latest absorbed. A
-vision_processor only skips startup calibration if the packet holds a
+published calibration is its locked one, else the latest absorbed. An
+ssl-vision-processor only skips startup calibration if the packet holds a
 calibration for its camera_id, so publishing locked ones is what stops host or
 VP restarts from triggering recalibration. Unlock withholds the camera's
 calibration; a running VP keeps its model (no live recalibrate in the
 protocol), so it recalibrates on its next restart.
 
 **Each local camera's `config.yml` is generated, not edited.** It's the
-transport until vision_processor accepts config over the network:
+transport until ssl-vision-processor accepts config over the network:
 `defaults` deep-merged with the camera's `config`, plus derived `cam_id`,
 `camera_amount` (`layout.camera_count`, else the number of cameras rounded
 up to a power of 2) and `line_corners` (from the seed). This
@@ -211,22 +211,22 @@ host owns the flag: `Store.update` keeps it whatever an edit says, and
 `writeLocked` clears it only once the file is written. Read it from
 `config.state`, since clearing it bumps no revision.
 
-**`-runCameras` runs every camera's vision_processor, for a single-machine
+**`-runCameras` runs every camera's ssl-vision-processor, for a single-machine
 setup such as a student lab's webcam; events run them as their own services
 instead.** All or nothing: a host with `-runCameras` gives every region a camera,
 each with this host as its instance, the driver's camera_id-th device and a
 `config_path` (`Document.AssignLocal`, via `config.Options.LocalCameras`;
 `config.state.localCameras` tells the frontend, whose smaller camera count
 then removes cameras instead of being refused)
-and finds `vision_processor` on `PATH` once at startup (no override flag: put
+and finds `ssl-vision-processor` on `PATH` once at startup (no override flag: put
 `build/` first on `PATH`). Each process runs in `<state>/run/cam<id>` with an
 `img` link to `<-imgDir>/cam<id>`, so its relative debug writes stay apart (not
-every file vision_processor writes to `img/` is prefixed by camera_id;
+every file ssl-vision-processor writes to `img/` is prefixed by camera_id;
 `internal/snapshot` reads the `cam<id>` folders too); the config
 path and the rendered `bot_heights_file` are absolute for that reason. A camera
 whose device (`Document.CaptureDevice`, symlinks resolved) a lower camera_id
 already uses is held in state `conflict`, and one with no driver chosen
-(`DUMMY`, what `config.Default` writes; today's vision_processor exits on it,
+(`DUMMY`, what `config.Default` writes; today's ssl-vision-processor exits on it,
 upstream PR #61 changes that) in `no_camera`. `internal/supervisor` observes the store (`Sync` on every
 change) rather than sitting in `Store.apply`: the store still writes the file,
 and the supervisor restarts a process when `config.RestartKeys` (anything not
@@ -234,7 +234,7 @@ and the supervisor restarts a process when `config.RestartKeys` (anything not
 what it started with and the current render, debounced 1 s. Keyed by
 `config_path`, so moving a camera to another slot is a restart, not a stop and
 start. Children get their own process group (terminal Ctrl-C reaches only the
-host) and `Pdeathsig`. vision_processor checks SIGTERM only between frames, so
+host) and `Pdeathsig`. ssl-vision-processor checks SIGTERM only between frames, so
 a blocked `readImage()` needs the SIGKILL fallback. A field change restarts
 every supervised camera and, while it's stopped, unlocks its calibration
 (`Options.Recalibrate` -> `Store.UnlockCalibration`): otherwise the host keeps
@@ -262,13 +262,13 @@ without a file in `dist/`, and the host is compiled before the frontend's first
 build, to write the OpenAPI spec the frontend's API types are generated from.
 `make` restores it after each build, since Vite empties `dist/`.
 
-**Discovery is multicast-announce-based.** vision_processor sends
+**Discovery is multicast-announce-based.** ssl-vision-processor sends
 `SSL_WrapperPacket{config}` about once a second on the vision group;
 `internal/discovery` keys it by `SSL_VPConfig.instance` (live within 3 s,
 forgotten after 30 s), served as `GET /api/instances` and `instances.state`.
 Key on `config` being present, never on `source`: the host's own geometry
 packets say `SSL_SOURCE_VISION_PROCESSOR` too. An announce counts as hearing
-the vision group, since a vision_processor without a camera sends nothing else.
+the vision group, since an ssl-vision-processor without a camera sends nothing else.
 Two senders of one instance name raise a `sender_conflict` of kind `instance`.
 
 ## Gotchas
@@ -319,8 +319,8 @@ and `cmd/.../server_test.go` load real `testdata/*.yml` fixtures rather than
 constructing Go structs by hand.
 
 The full loop (this package's `Geometry`/vision `multicast.Endpoint` against a real
-`vision_processor` binary and a real camera) has been manually verified once,
-end to end: the Go host published a field template, `vision_processor`
+`ssl-vision-processor` binary and a real camera) has been manually verified once,
+end to end: the Go host published a field template, `ssl-vision-processor`
 calibrated against a real skewed webcam view, and the calibration came back
 and was absorbed with no wire-format surprises between C++ and Go protobuf.
 Not automated -- there is no CI hardware to run it on.

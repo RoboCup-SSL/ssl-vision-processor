@@ -77,7 +77,7 @@
   }
 
   // Cameras whose own config overrides the shared block: their
-  // vision_processor uses different groups than the host.
+  // ssl-vision-processor uses different groups than the host.
   let overriding = $derived(
     (config.doc?.cameras ?? [])
       .filter((c) => c.config?.["network"] !== undefined)

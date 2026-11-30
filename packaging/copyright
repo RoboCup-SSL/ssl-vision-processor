@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: ssl-vision-processor
 Source: https://github.com/RoboCup-SSL/ssl-vision-processor
-Comment: vision_processor links against the distribution's own libraries
+Comment: ssl-vision-processor links against the distribution's own libraries
  (OpenCV, FFmpeg, protobuf, yaml-cpp, libdc1394, the OpenCL loader), which
  their packages license. It bundles none.
 

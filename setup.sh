@@ -81,13 +81,13 @@ else
 fi
 
 
-# Compile vision_processor
+# Compile ssl-vision-processor
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 cd "$SCRIPT_DIR"
 echo -e "\e[92m »  Updating protocol definitions submodule\e[39m"
 git submodule update --init --recursive
 cmake -B build .
-make -j -C build vision_processor
+make -j -C build ssl-vision-processor
 
 
 # Install systemd service(s)
@@ -121,7 +121,14 @@ EOL
 
 read -p " »  Install systemd service(s)? [yn]» " enable_systemd
 if [ "$enable_systemd" = "y" ]; then
-    install_service vision_processor build/vision_processor
+    # Before the rename, the service was vision_processor, running
+    # build/vision_processor: replace it.
+    old_service="$HOME/.local/share/systemd/user/vision_processor.service"
+    if [ -f "$old_service" ]; then
+        systemctl --user disable --now vision_processor.service || true
+        rm -f "$old_service"
+    fi
+    install_service ssl-vision-processor build/ssl-vision-processor
 
     # The GUI (gui/README.md) publishes geometry itself; two publishers
     # conflict.

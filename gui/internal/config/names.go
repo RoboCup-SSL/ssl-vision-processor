@@ -93,7 +93,7 @@ func (d Document) validateFileNames() error {
 // AssignConfigPaths gives every camera without a config_path one of its own:
 // cam<id>.yml, or cam<id>-2.yml and so on when that name is another camera's,
 // the robot height table, or ownFile, the config file itself. For a host that
-// runs every camera's vision_processor, which each need a file to read.
+// runs every camera's ssl-vision-processor, which each need a file to read.
 func (d *Document) AssignConfigPaths(ownFile string) {
 	taken := map[string]bool{d.BotHeightsFile(): true, ownFile: true}
 

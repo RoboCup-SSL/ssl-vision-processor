@@ -32,14 +32,14 @@ __pycache__
 # The GUI's backup of a config.yml it imported and now regenerates.
 *.yml.orig
 !/config/**/*.yml
-# Not configs: test fixtures, CI, and vision_processor's default robot height
+# Not configs: test fixtures, CI, and ssl-vision-processor's default robot height
 # table, which it reads from the working directory.
 !**/testdata/**/*.yml
 !/.github/**/*.yml
 !/robot-heights.yml
 
 #Output binaries
-vision_processor
+ssl-vision-processor
 blob_benchmark
 geometry_benchmark
 /gui/bin

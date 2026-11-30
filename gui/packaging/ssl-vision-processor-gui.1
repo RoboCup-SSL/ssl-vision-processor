@@ -2,13 +2,13 @@
 .\" TestManPageListsEveryFlag checks.
 .TH SSL-VISION-PROCESSOR-GUI 1 "" "ssl-vision-processor-gui" "RoboCup SSL"
 .SH NAME
-ssl-vision-processor-gui \- SSL Vision Processor GUI, browser interface for the RoboCup SSL vision_processor
+ssl-vision-processor-gui \- SSL Vision Processor GUI, browser interface for ssl-vision-processor (RoboCup SSL)
 .SH SYNOPSIS
 .B ssl-vision-processor-gui
 .RI [ options ]
 .SH DESCRIPTION
 .B ssl-vision-processor-gui
-sets up and runs vision_processor, the Small Size League's shared vision
+sets up and runs ssl-vision-processor, the Small Size League's shared vision
 system. It holds the field geometry and camera settings, locks in camera
 calibrations, shows live video and the live field, and publishes the field
 geometry on the vision multicast group. Open the address it prints in a
@@ -52,19 +52,19 @@ or under
 without it.
 .TP
 .BI \-imgDir " dir"
-Where vision_processor's debug snapshot images are. Default
+Where ssl-vision-processor's debug snapshot images are. Default
 .I img
 in the same state folder.
 .TP
 .B \-runCameras
-Run every camera's vision_processor on this machine, using the
-.B vision_processor
+Run every camera's ssl-vision-processor on this machine, using the
+.B ssl-vision-processor
 on
 .BR PATH ,
 and restart it when a setting it reads only at startup changes. Each camera
 gets a config file,
 .IR cam<id>.yml ,
-if it has none. Without it, vision_processors run separately.
+if it has none. Without it, ssl-vision-processors run separately.
 .TP
 .B \-verbose
 The same as
@@ -156,7 +156,7 @@ in the default locations.
 .B PATH
 Where
 .B \-runCameras
-finds vision_processor.
+finds ssl-vision-processor.
 .SH SECURITY
 The GUI has no login. Anyone who can reach its port can change the running
 configuration and overwrite files in the config folder, including locked

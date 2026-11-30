@@ -16,7 +16,7 @@ writes it to disk, and a tab shows an asterisk while it has unsaved changes.
 Dimensions edits the shared field. Geometry holds the selected camera's
 calibration lock and the corner picker, which marks calibration corners on a
 debug snapshot. The snapshots (via `GET /api/snapshots`) exist only when the
-host and the vision_processor share a filesystem; see "Not yet built" in
+host and the ssl-vision-processor share a filesystem; see "Not yet built" in
 [`gui/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Run

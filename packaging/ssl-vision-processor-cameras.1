@@ -34,7 +34,7 @@ ssl-vision-processor-cameras \- set up the cameras this machine runs
 .B ssl-vision-processor-cameras opencl
 .SH DESCRIPTION
 Each camera runs as its own
-.BR vision_processor (1)
+.BR ssl-vision-processor (1)
 service. Without
 .BR \-\-user ,
 these are system services,
@@ -124,7 +124,7 @@ The cameras plugged in now, as sources for
 .TP
 .B opencl
 The GPUs and OpenCL drivers installed, and the driver package a GPU is
-missing. Without a GPU's driver, vision_processor runs on the CPU (PoCL),
+missing. Without a GPU's driver, ssl-vision-processor runs on the CPU (PoCL),
 much slower.
 .SH EXAMPLES
 .nf
@@ -141,6 +141,6 @@ Environment for every system camera service, such as OpenCL settings.
 .I ~/.config/rcssl/vision-processor/environment
 The same for your user services.
 .SH SEE ALSO
-.BR vision_processor (1),
+.BR ssl-vision-processor (1),
 .BR systemctl (1),
 .BR journalctl (1)

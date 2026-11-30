@@ -1,4 +1,4 @@
-// Package detections tracks which vision_processors are sending detection
+// Package detections tracks which ssl-vision-processors are sending detection
 // frames: each camera_id heard, from which address, and how often. The Camera
 // Layout page uses it to show which slots are live and to catch two
 // processors claiming the same camera_id.

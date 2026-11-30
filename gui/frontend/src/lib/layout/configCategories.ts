@@ -53,7 +53,7 @@ export const CONFIG_CATEGORIES: ConfigCategory[] = [
     id: "network",
     label: "Network",
     // vision.yml's defaults.network: one pair of groups for the host and
-    // every vision_processor. Edited by config/NetworkPanel.svelte.
+    // every ssl-vision-processor. Edited by config/NetworkPanel.svelte.
     scope: "shared",
     yamlKey: "network",
     fields: CONFIG_FIELDS.network,

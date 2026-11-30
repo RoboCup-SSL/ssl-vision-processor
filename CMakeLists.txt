@@ -25,7 +25,7 @@ if(TOOLCHAIN_CHECK AND DEFINED CACHE{CMAKE_CXX_COMPILER})
     include("${CMAKE_SOURCE_DIR}/cmake/CheckToolchain.cmake")
 endif()
 
-project(vision_processor)
+project(ssl-vision-processor)
 enable_language(ASM)
 
 option(WITH_SPINNAKER "Build with Spinnaker support (if library available)" ON)

@@ -13,7 +13,7 @@
   } from "../network.svelte";
 
   // Which interfaces the GUI host's own sockets use. Host only: interface
-  // names mean nothing on another machine, and vision_processor always uses
+  // names mean nothing on another machine, and ssl-vision-processor always uses
   // the system's default route.
   let selection = $derived(interfaceSelection());
   let ifaces = $derived(network.state?.interfaces ?? []);

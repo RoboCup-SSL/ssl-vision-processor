@@ -45,7 +45,7 @@ var address = flag.String("address", ":8080", "The address on which the SSL Visi
 // there are no flags for them.
 
 // vision.yml holds everything the host owns: the field template, shared and
-// per-camera vision_processor settings, and locked calibrations. It lives in
+// per-camera ssl-vision-processor settings, and locked calibrations. It lives in
 // one flat folder; see config.ValidName.
 var configDir = flag.String("configDir", "", "Folder holding every config file, created if missing. Default: $XDG_CONFIG_HOME or ~/.config, then rcssl/vision-processor-gui")
 var configFile = flag.String("configFile", "vision.yml", "Config file (field, cameras, calibrations): a file name in -configDir, created if missing")
@@ -57,9 +57,9 @@ var imgDir = flag.String("imgDir", "", "Directory the vision processor writes de
 var logLevelFlag = flag.String("logLevel", "Info", "Log level: Debug, Info, Warn, Error")
 var verbose = flag.Bool("verbose", false, "Same as -logLevel Debug, as in the other league tools")
 
-// A host either runs every camera's vision_processor or none: then they run
+// A host either runs every camera's ssl-vision-processor or none: then they run
 // as their own services, configured over the network.
-var runCameras = flag.Bool("runCameras", false, "Run every camera's vision_processor on this machine, found on PATH, restarting it when a startup-only setting changes. Each camera gets a config_path, cam<id>.yml, if it has none. Default: off, they run as their own services")
+var runCameras = flag.Bool("runCameras", false, "Run every camera's ssl-vision-processor on this machine, found on PATH, restarting it when a startup-only setting changes. Each camera gets a config_path, cam<id>.yml, if it has none. Default: off, they run as their own services")
 
 var logFile = flag.String("logFile", "", "Rotating log file to write alongside stderr, empty to disable. Default: $XDG_STATE_HOME or ~/.local/state, then rcssl/vision-processor-gui/logs/vision-processor-gui.log")
 var showVersion = flag.Bool("version", false, "Print the version and exit")
@@ -128,12 +128,12 @@ func run() int {
 	if *runCameras {
 		vp, err := findVisionProcessor()
 		if err != nil {
-			slog.Error("-runCameras needs vision_processor on PATH", "err", err)
+			slog.Error("-runCameras needs ssl-vision-processor on PATH", "err", err)
 
 			return 1
 		}
 
-		slog.Info("mode", "cameras", "local", "vision_processor", vp)
+		slog.Info("mode", "cameras", "local", "binary", vp)
 		vpCommand = []string{vp}
 	} else {
 		slog.Info("mode", "cameras", "external")
@@ -169,7 +169,7 @@ func run() int {
 
 	// Bound before anything starts, so a taken port stops the host before it
 	// opens sockets or starts (and, restarted by systemd, keeps killing) the
-	// supervised vision_processors.
+	// supervised ssl-vision-processors.
 	ln, err := listenUI(*address)
 	if err != nil {
 		slog.Error(err.Error())
@@ -227,7 +227,7 @@ func run() int {
 	runBackground(&wg, "live field publish loop", func() error { return publishLiveField(ctx, wsHub, status.live) })
 
 	if h.procs != nil {
-		runBackground(&wg, "vision_processor supervisor", func() error { return h.procs.Run(ctx) })
+		runBackground(&wg, "ssl-vision-processor supervisor", func() error { return h.procs.Run(ctx) })
 	}
 
 	// Shutdown waits for every request to finish, so the ones that wait for
@@ -297,7 +297,7 @@ type host struct {
 	hub     *hub.Hub
 	status  *hostStatus
 	policy  *origins.Policy
-	// procs is nil unless the host runs the vision_processors itself
+	// procs is nil unless the host runs the ssl-vision-processors itself
 	// (-runCameras).
 	procs   *supervisor.Supervisor
 	handler http.Handler
@@ -308,10 +308,10 @@ type hostOptions struct {
 	allowedHosts   []string
 	imgDir         string
 	verbose        bool
-	// vpCommand runs a vision_processor per camera; empty for none. The host
+	// vpCommand runs an ssl-vision-processor per camera; empty for none. The host
 	// then gives every camera a config_path.
 	vpCommand []string
-	// runDir holds each camera's vision_processor working directory.
+	// runDir holds each camera's ssl-vision-processor working directory.
 	runDir string
 }
 
@@ -451,7 +451,7 @@ func writeOpenAPI(path string) int {
 const configWatchInterval = time.Second
 
 // bootstrapConfig creates the config file from the embedded defaults if it
-// doesn't exist yet, and with it the robot height table vision_processor
+// doesn't exist yet, and with it the robot height table ssl-vision-processor
 // needs. Never touches an existing config. A host that runs its cameras
 // (local) gives camera 0 its config_path, cam0.yml, so choosing a driver is enough to
 // start it.
@@ -521,9 +521,9 @@ func printReadme() int {
 	return 0
 }
 
-// findVisionProcessor is vision_processor's absolute path, from PATH.
+// findVisionProcessor is ssl-vision-processor's absolute path, from PATH.
 func findVisionProcessor() (string, error) {
-	vp, err := exec.LookPath("vision_processor")
+	vp, err := exec.LookPath("ssl-vision-processor")
 	if err != nil {
 		return "", err
 	}
@@ -796,7 +796,7 @@ func ufwEnabled(path string) bool {
 }
 
 // publishStatus publishes the network state and the alerts, which depend on
-// it and on the store, and the vision_processors announcing.
+// it and on the store, and the ssl-vision-processors announcing.
 func publishStatus(wsHub *hub.Hub, status StatusSource) {
 	networkTopic.publish(wsHub, status.Network())
 	alertsTopic.publish(wsHub, status.Alerts())

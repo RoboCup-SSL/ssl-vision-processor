@@ -7,7 +7,7 @@ import type { SSL_WrapperPacketJson } from "../proto/vision/ssl_vision_wrapper_p
 
 type Schemas = components["schemas"];
 
-// vision_processor's config.yml layout (defaults, a camera's config). The
+// ssl-vision-processor's config.yml layout (defaults, a camera's config). The
 // spec types it key by key, but the GUI edits it generically, guided by
 // GET /api/schema at run time.
 export type Settings = Record<string, unknown>;

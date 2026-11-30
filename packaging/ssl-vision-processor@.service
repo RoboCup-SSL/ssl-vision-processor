@@ -1,4 +1,4 @@
-# One vision_processor as a system service, for camera %i (0 to 7, the league's
+# One ssl-vision-processor as a system service, for camera %i (0 to 7, the league's
 # camera IDs): systemctl enable --now ssl-vision-processor@2 runs camera 2,
 # configured in /etc/rcssl/vision-processor/cam2.yml. Set cameras up with
 # ssl-vision-processor-cameras, or the package's setup questions: sudo
@@ -15,10 +15,10 @@
 
 [Unit]
 Description=SSL Vision Processor, camera %i (RoboCup SSL)
-Documentation=man:vision_processor(1) man:ssl-vision-processor-cameras(1)
+Documentation=man:ssl-vision-processor(1) man:ssl-vision-processor-cameras(1)
 Wants=network-online.target
 After=network-online.target
-# Fails with a clear status, not vision_processor's "bad file".
+# Fails with a clear status, not ssl-vision-processor's "bad file".
 AssertPathExists=%E/rcssl/vision-processor/cam%i.yml
 
 [Service]
@@ -30,10 +30,10 @@ SupplementaryGroups=video render
 EnvironmentFile=-/etc/default/ssl-vision-processor
 # A camera without a source yet is skipped, not started to fail and restart
 # again and again. It starts once ssl-vision-processor-cameras add gives it
-# one. (Until vision_processor can wait for one itself.)
+# one. (Until ssl-vision-processor can wait for one itself.)
 ExecCondition=/usr/bin/ssl-vision-processor-cameras ready %i
-ExecStart=/usr/bin/vision_processor %E/rcssl/vision-processor/cam%i.yml
-# vision_processor writes its debug images to img/ in its working folder: one
+ExecStart=/usr/bin/ssl-vision-processor %E/rcssl/vision-processor/cam%i.yml
+# ssl-vision-processor writes its debug images to img/ in its working folder: one
 # folder per camera.
 StateDirectory=rcssl/vision-processor/cam%i rcssl/vision-processor/cam%i/img
 StateDirectoryMode=0750

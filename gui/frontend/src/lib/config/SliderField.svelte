@@ -5,7 +5,7 @@
 
   // One numeric setting: a slider for the usual range and a number box for
   // anything outside it. With `auto`, a toggle switches to the value that
-  // means automatic (vision_processor's 0 for exposure and gain), and
+  // means automatic (ssl-vision-processor's 0 for exposure and gain), and
   // remembers the manual value for switching back.
   interface Props {
     id: string;

@@ -121,7 +121,7 @@ func TestMinCountIgnoresOneOffs(t *testing.T) {
 	w := NewWatch(Options{Kind: KindGeometry, Window: 10 * time.Second, MinCount: 3, WithSelf: true}, testNames())
 	now := time.Now()
 
-	// A vision_processor sending the field back once is not a publisher.
+	// An ssl-vision-processor sending the field back once is not a publisher.
 	w.Record("field geometry", nil, addr("10.0.0.1:10006"), now)
 
 	if c := w.Conflicts(now); len(c) != 0 {
@@ -173,7 +173,7 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
-// vision_processor's streamer reopens its socket whenever the streamed view
+// ssl-vision-processor's streamer reopens its socket whenever the streamed view
 // changes size: one sender, on a new port each time.
 func TestRestartsOnANewPortAreOneSender(t *testing.T) {
 	w := NewWatch(Options{Kind: KindVideo, Window: 3 * time.Second, MinCount: 10, Restarts: true}, testNames())

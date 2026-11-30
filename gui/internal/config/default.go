@@ -49,7 +49,7 @@ func Default() (Document, error) {
 	return doc, doc.Validate()
 }
 
-// AssignLocal readies d for a host that runs every camera's vision_processor:
+// AssignLocal readies d for a host that runs every camera's ssl-vision-processor:
 // a camera in every region, each run on this host from a config file of its
 // own.
 func (d *Document) AssignLocal(ownFile string) {

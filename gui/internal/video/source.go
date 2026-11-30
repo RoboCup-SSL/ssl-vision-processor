@@ -385,7 +385,7 @@ type Status struct {
 	Active    bool   `json:"active"`
 	Receiving bool   `json:"receiving"`
 	Packets   uint64 `json:"packets"`
-	// FPS is the rate frames arrive from vision_processor, over the last
+	// FPS is the rate frames arrive from ssl-vision-processor, over the last
 	// fpsWindow, whatever a viewer's mode shows. 0 when nothing arrives.
 	FPS    float64 `json:"fps"`
 	Source string  `json:"source,omitempty"`

@@ -1,4 +1,4 @@
-// The league's standard robot pattern, as vision_processor detects it
+// The league's standard robot pattern, as ssl-vision-processor detects it
 // (src/pattern.h): a team-colored center dot and four ID dots, green or pink.
 
 // Robot frame, mm: +x along the robot's orientation, +y to its left.

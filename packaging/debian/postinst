@@ -49,7 +49,7 @@ configure | abort-upgrade | abort-deconfigure | abort-remove)
 	fi
 
 	# Says which OpenCL driver a GPU here is missing, if any: without one,
-	# vision_processor runs on the CPU (PoCL), much slower.
+	# ssl-vision-processor runs on the CPU (PoCL), much slower.
 	ssl-vision-processor-cameras opencl --hint || true
 	;;
 esac

@@ -241,7 +241,7 @@
     <div class="layout">
       <!-- Left: the picture, with the settings that only change what is
            captured. Right: the ones you tune by eye, next to the picture,
-           so they can give live feedback once vision_processor applies
+           so they can give live feedback once ssl-vision-processor applies
            camera settings without a restart. -->
       <div class="main">
         <div class="video">
@@ -551,7 +551,7 @@
 
     {#if proc}
       <!-- Fixed height, so status changes never move the page. -->
-      <SettingsCard title="vision_processor" class="mt-6 mb-0">
+      <SettingsCard title="ssl-vision-processor" class="mt-6 mb-0">
         <div class="flex items-center gap-2 text-sm">
           <Badge color={proc.crashes > 0 ? "red" : PROCESS_COLOR[proc.state]}>
             {text.process.state[proc.state]}

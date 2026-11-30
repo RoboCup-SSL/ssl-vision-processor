@@ -7,7 +7,7 @@ export const network = {
   heading: "Network",
   // `backticks` show as code.
   intro:
-    "Vision and game controller are shared by the host and every vision_processor (vision.yml's `defaults.network`); vision_processors read them only at startup, so restart them after a change. The autoref tracker is only the host's (vision.yml's `tracker`). The host reopens its sockets as soon as a change applies.",
+    "Vision and game controller are shared by the host and every ssl-vision-processor (vision.yml's `defaults.network`); ssl-vision-processors read them only at startup, so restart them after a change. The autoref tracker is only the host's (vision.yml's `tracker`). The host reopens its sockets as soon as a change applies.",
   reopening: (address: string): string => `Reopening on ${address}…`,
 
   interfaces: {
@@ -15,7 +15,7 @@ export const network = {
       "(skips disconnected and virtual interfaces, and loopback unless it's the only one)",
     waiting: "Waiting for the host…",
     scope:
-      "Only this host's sockets; vision_processors use their system's default route. Broadcast receiving listens on every interface.",
+      "Only this host's sockets; ssl-vision-processors use their system's default route. Broadcast receiving listens on every interface.",
     loopbackOff: (iface: string): string =>
       `Multicast is off on \`${iface}\`. No network is in use either, so programs on this machine won't hear each other. To enable it until reboot:`,
     loopbackFix: (iface: string): string =>
@@ -72,7 +72,7 @@ export const network = {
     gcWhat: "referee messages",
     trackerWhat: "tracker packets",
     overriding: (cameras: number[]): string =>
-      `${plural(cameras.length, "Camera")} ${cameras.join(", ")} override${cameras.length === 1 ? "s" : ""} these in their own config, so their vision_processor uses different groups than the host.`,
+      `${plural(cameras.length, "Camera")} ${cameras.join(", ")} override${cameras.length === 1 ? "s" : ""} these in their own config, so their ssl-vision-processor uses different groups than the host.`,
   },
 
   address: {
@@ -88,7 +88,7 @@ export const network = {
     sameMac: (group: string): string =>
       `Same Ethernet MAC as ${group}: switches can't filter them apart.`,
     broadcastAll:
-      "Broadcast: floods the subnet. vision_processor sends it out its default route only.",
+      "Broadcast: floods the subnet. ssl-vision-processor sends it out its default route only.",
     broadcastOn: (iface: string): string =>
       `Subnet broadcast on ${iface}: floods the subnet.`,
     unknownBroadcast:
@@ -99,7 +99,7 @@ export const network = {
 
   port: {
     privileged: (start: number, root: boolean): string =>
-      `Below ${String(start)}: binding needs root or CAP_NET_BIND_SERVICE, here and on every vision_processor${root ? " (this host runs as root)" : ""}.`,
+      `Below ${String(start)}: binding needs root or CAP_NET_BIND_SERVICE, here and on every ssl-vision-processor${root ? " (this host runs as root)" : ""}.`,
     legacy:
       "Legacy 2014 format port: old clients get detections but not this geometry.",
     backup: "Backup (+10) port, for a redundant second system.",

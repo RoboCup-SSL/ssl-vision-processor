@@ -34,7 +34,7 @@ help: ## List these targets
 		/^## / { printf "\n%s\n", substr($$0, 4) } \
 		/^[a-z][a-z0-9-]*:.*## / { printf "  make %-13s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-# Run from the repo root, as vision_processor is, keeping everything in it
+# Run from the repo root, as ssl-vision-processor is, keeping everything in it
 # rather than the installed default folders. ARGS come last, so they win.
 run: frontend ## Build everything and run the host from the repo root; flags go in ARGS="..."
 	go build -ldflags "$(BUILD_LDFLAGS)" -o bin/$(BINARY) ./cmd/$(BINARY)

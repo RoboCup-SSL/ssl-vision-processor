@@ -469,7 +469,7 @@ func mergedCamera(c Camera, driver string) map[string]any {
 }
 
 // A file written before new configs named a driver still means SPINNAKER, as
-// vision_processor reads it.
+// ssl-vision-processor reads it.
 func TestNoDriverStillMeansSpinnaker(t *testing.T) {
 	if driver, _ := (Document{}).CaptureDevice(Camera{}); driver != "SPINNAKER" {
 		t.Errorf("driver = %q, want SPINNAKER", driver)

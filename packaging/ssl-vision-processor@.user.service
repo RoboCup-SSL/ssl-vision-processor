@@ -1,4 +1,4 @@
-# One vision_processor as your own user service, for camera %i (0 to 7):
+# One ssl-vision-processor as your own user service, for camera %i (0 to 7):
 #
 #   ssl-vision-processor-cameras --user add 0 /dev/video0
 #
@@ -13,7 +13,7 @@
 
 [Unit]
 Description=SSL Vision Processor, camera %i (RoboCup SSL)
-Documentation=man:vision_processor(1) man:ssl-vision-processor-cameras(1)
+Documentation=man:ssl-vision-processor(1) man:ssl-vision-processor-cameras(1)
 AssertPathExists=%E/rcssl/vision-processor/cam%i.yml
 
 [Service]
@@ -21,9 +21,9 @@ Type=exec
 EnvironmentFile=-%E/rcssl/vision-processor/environment
 # A camera without a source yet is skipped, not started to fail and restart
 # again and again. It starts once ssl-vision-processor-cameras add gives it
-# one. (Until vision_processor can wait for one itself.)
+# one. (Until ssl-vision-processor can wait for one itself.)
 ExecCondition=/usr/bin/ssl-vision-processor-cameras --user ready %i
-ExecStart=/usr/bin/vision_processor %E/rcssl/vision-processor/cam%i.yml
+ExecStart=/usr/bin/ssl-vision-processor %E/rcssl/vision-processor/cam%i.yml
 StateDirectory=rcssl/vision-processor/cam%i rcssl/vision-processor/cam%i/img
 WorkingDirectory=%S/rcssl/vision-processor/cam%i
 Restart=on-failure

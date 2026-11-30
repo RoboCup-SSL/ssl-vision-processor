@@ -1,4 +1,4 @@
-// -runCameras: the host runs each camera's vision_processor itself, here a
+// -runCameras: the host runs each camera's ssl-vision-processor itself, here a
 // stand-in that can be told to crash.
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,7 @@ test("a camera starts once its driver is chosen, and stops without one", async (
   await driver.selectOption("OPENCV");
   await expect(state).toBeVisible();
   await expect(page.getByText(/stand-in running .*cam0\.yml/)).toBeVisible();
-  await expect(row(page)).toContainText("vision_processor running");
+  await expect(row(page)).toContainText("ssl-vision-processor running");
   await expect(page.getByText("Exposure", { exact: true })).toBeVisible();
 
   await page.goto(`${host.url}/#0/alerts`);
@@ -65,13 +65,13 @@ test("a crash loop shows, with its cause, until it recovers", async ({
   await page.getByLabel("Driver", { exact: true }).selectOption("OPENCV");
 
   await expect(
-    page.getByText("vision_processor keeps exiting: VIDIOC_REQBUFS"),
+    page.getByText("ssl-vision-processor keeps exiting: VIDIOC_REQBUFS"),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(row(page)).toContainText("vision_processor keeps exiting");
+  await expect(row(page)).toContainText("ssl-vision-processor keeps exiting");
 
   await page.goto(`${host.url}/#0/alerts`);
   await expect(
-    page.getByText(/Camera 0's vision_processor keeps exiting/),
+    page.getByText(/Camera 0's ssl-vision-processor keeps exiting/),
   ).toBeVisible();
   await expect(
     page.getByText("Last output: VIDIOC_REQBUFS: Device or resource busy"),

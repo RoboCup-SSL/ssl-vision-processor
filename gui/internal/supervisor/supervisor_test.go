@@ -16,7 +16,7 @@ import (
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/config"
 )
 
-// TestHelperProcess is the fake vision_processor the tests run: this test
+// TestHelperProcess is the fake ssl-vision-processor the tests run: this test
 // binary again, with the config path last. It logs each start beside the
 // config and behaves as the config's text says: "crash" exits 1 at once,
 // "ignore_term" ignores SIGTERM, anything else exits cleanly on SIGTERM.

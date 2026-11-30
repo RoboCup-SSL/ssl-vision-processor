@@ -5,7 +5,7 @@ Choices: Don't run cameras as services, Start them at boot, Start them at boot a
 Default: none
 Description: Run cameras on this machine as system services?
  Each camera gets its own service, ssl-vision-processor@<camera>, which runs
- vision_processor as the rcssl-vp user. Its configuration is
+ ssl-vision-processor as the rcssl-vp user. Its configuration is
  /etc/rcssl/vision-processor/cam<camera>.yml.
  .
  Otherwise, run cameras as your own user services

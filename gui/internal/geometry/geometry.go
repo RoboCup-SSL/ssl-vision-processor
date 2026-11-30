@@ -251,7 +251,7 @@ func cloneModels(models *vision.SSL_GeometryModels) *vision.SSL_GeometryModels {
 
 // Run publishes immediately, then republishes via publish once per
 // PublishInterval until ctx is cancelled. Publishing before the first wait
-// (not after) matters here: real vision_processor instances on the network
+// (not after) matters here: real ssl-vision-processor instances on the network
 // wait to receive the field-geometry template before they can calibrate, so
 // a restart of this host should hand it to them right away, not after an
 // extra idle PublishInterval.

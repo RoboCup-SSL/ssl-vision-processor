@@ -283,7 +283,7 @@ func TestVisionConsumerAbsorbsGeometryButCountsOnlyDetections(t *testing.T) {
 	}
 }
 
-// A vision_processor without a camera sends nothing but its announce, and
+// An ssl-vision-processor without a camera sends nothing but its announce, and
 // still shows the vision group is right.
 func TestVisionConsumerHandsOnAnnounces(t *testing.T) {
 	var got []string

@@ -1,4 +1,4 @@
-// What the host says about vision_processor's settings (GET /api/schema; see
+// What the host says about ssl-vision-processor's settings (GET /api/schema; see
 // gui/internal/config's schema.go): each key's type, fallback, bounds, and
 // whether a change needs a restart. The one copy of what src/Resources.cpp
 // does with config.yml, so nothing here repeats it. loadConfig loads it before
@@ -43,7 +43,7 @@ export function setting(path: string): Setting {
   return s;
 }
 
-// vision_processor's fallback for path.
+// ssl-vision-processor's fallback for path.
 export function fallback(path: string): unknown {
   return setting(path).default;
 }

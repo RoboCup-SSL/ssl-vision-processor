@@ -1,5 +1,5 @@
 // Debug image cards (SnapshotViews.svelte) on the Color and Geometry pages:
-// images vision_processor writes to img/, which the host lists and serves.
+// images ssl-vision-processor writes to img/, which the host lists and serves.
 
 export interface SnapshotView {
   // The <view> in img/<camera>.<view>.<ext>.

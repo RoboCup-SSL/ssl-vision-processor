@@ -1,8 +1,8 @@
-# Environment for every vision_processor system service (ssl-vision-processor@N).
+# Environment for every ssl-vision-processor system service (ssl-vision-processor@N).
 # Restart the cameras after editing:
 #   sudo systemctl restart 'ssl-vision-processor@*'
 #
-# vision_processor takes the first OpenCL GPU it finds, on any platform, and
+# ssl-vision-processor takes the first OpenCL GPU it finds, on any platform, and
 # otherwise any device, such as PoCL on the CPU. ssl-vision-processor-cameras
 # opencl shows what's installed and what's missing.
 #

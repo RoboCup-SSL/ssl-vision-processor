@@ -1,4 +1,4 @@
-// Advanced page (config/AdvancedPanel.svelte): vision_processor's
+// Advanced page (config/AdvancedPanel.svelte): ssl-vision-processor's
 // thresholds:, tracking: and debug: settings, shared by every camera. Notes are
 // from config.yml's comments and src/Resources.cpp. `backticks` show as code.
 
@@ -6,10 +6,10 @@ import { plural } from "./common";
 export const advanced = {
   heading: "Advanced",
   intro:
-    "Detection thresholds, tracking limits and diagnostics, shared by every camera (vision.yml's `defaults.thresholds`, `defaults.tracking` and `defaults.debug`). The defaults suit most fields; change these only to fix a specific detection problem. Most apply live; the ones marked restart need a vision_processor restart.",
+    "Detection thresholds, tracking limits and diagnostics, shared by every camera (vision.yml's `defaults.thresholds`, `defaults.tracking` and `defaults.debug`). The defaults suit most fields; change these only to fix a specific detection problem. Most apply live; the ones marked restart need an ssl-vision-processor restart.",
   overriding: (cameras: number[]): string =>
     `${plural(cameras.length, "Camera")} ${cameras.join(", ")} override${cameras.length === 1 ? "s" : ""} some of these in their own config, so they don't follow this page for those values.`,
-  restart: "Applies when vision_processor restarts.",
+  restart: "Applies when ssl-vision-processor restarts.",
   defaultIs: (value: string): string => `Default: ${value}.`,
   reset: "Reset to default",
 
@@ -35,7 +35,7 @@ export const advanced = {
     blobs: {
       label: "Max blobs",
       notes: [
-        "Most blobs processed per frame. Shouldn't need changing; vision_processor logs a warning when a frame hits it.",
+        "Most blobs processed per frame. Shouldn't need changing; ssl-vision-processor logs a warning when a frame hits it.",
       ],
     },
     min_confidence: {

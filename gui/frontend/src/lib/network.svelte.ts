@@ -1,6 +1,6 @@
 // The vision, game controller and autoref tracker addresses. Vision and game
 // controller live in vision.yml's defaults.network (the same block every
-// vision_processor reads from its generated config.yml); the tracker, which
+// ssl-vision-processor reads from its generated config.yml); the tracker, which
 // only the host listens to, in the top-level tracker block. Editing them goes
 // through config.doc like any other setting; the host reopens its sockets as
 // soon as the edit lands. Socket status arrives separately, once a second, on

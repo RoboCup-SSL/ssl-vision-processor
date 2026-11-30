@@ -29,6 +29,8 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 Updated 2026-11-29. **Open** 11 · **Partial** 1 · **Done** 55 · **v2.1** 3 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
+*2026-11-29:* the `vision_processor` binary is now `ssl-vision-processor` everywhere (CMake target, package, GUI, docs), with Felix's approval. Notes in this file keep the name they were written with.
+
 **Next up** (MVP gate order; see the end of this file):
 All blockers are fixed. Left of the MVP gate: T2-10 (lab machine).
 

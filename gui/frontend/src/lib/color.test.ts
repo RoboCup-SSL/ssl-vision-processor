@@ -111,7 +111,7 @@ it("rgbToCss writes a CSS rgb()", () => {
   expect(rgbToCss({ r: 1, g: 22, b: 255 })).toBe("rgb(1, 22, 255)");
 });
 
-// The document side: vision_processor's fallbacks (from the schema) under
+// The document side: ssl-vision-processor's fallbacks (from the schema) under
 // defaults.color, under the camera's own color: block.
 const FALLBACK: Record<string, unknown> = {
   "color.reference_force": 0.5,
@@ -152,7 +152,7 @@ beforeEach(() => {
 });
 
 describe("colorFromDoc", () => {
-  it("is vision_processor's fallbacks for a camera with nothing set", () => {
+  it("is ssl-vision-processor's fallbacks for a camera with nothing set", () => {
     const c = colorFromDoc(0);
 
     expect(c.referenceForce).toBe(0.5);

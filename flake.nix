@@ -1,5 +1,5 @@
 {
-  description = "SSL vision_processor build environment";
+  description = "ssl-vision-processor build environment";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -34,7 +34,7 @@
           # default shell because ROCm is a multi-gigabyte download nobody
           # without an AMD card needs. The host's own /etc/OpenCL/vendors can't
           # be used instead: those drivers link against the distro's libraries,
-          # not nixpkgs'. vision_processor takes the first GPU it finds; ROCm
+          # not nixpkgs'. ssl-vision-processor takes the first GPU it finds; ROCm
           # lists integrated GPUs too (Ryzen 9000's gfx1036 shows up after a
           # discrete gfx1201), so if the "Using device" log line names the
           # wrong one, ROCR_VISIBLE_DEVICES=0 (or the right index, from
@@ -90,7 +90,7 @@
             ];
 
             # The ICD loader finds runtimes through this. Without it the loader
-            # reports zero platforms and vision_processor exits at startup.
+            # reports zero platforms and ssl-vision-processor exits at startup.
             OCL_ICD_VENDORS = "${openclRuntime}/etc/OpenCL/vendors";
 
             # The other league Go tools carry a `toolchain` line newer than the
@@ -101,7 +101,7 @@
             GOTOOLCHAIN = "local";
 
             shellHook = ''
-              echo "vision_processor dev shell"
+              echo "ssl-vision-processor dev shell"
               echo "  eigen      ${pkgs.eigen.version}"
               echo "  opencv     ${pkgs.opencv.version}"
               echo "  ffmpeg     ${pkgs.ffmpeg_8.version}"
@@ -110,7 +110,7 @@
               echo "  node       ${pkgs.nodejs_22.version}"
               echo "  buf        ${pkgs.buf.version}"
               echo
-              echo "  cmake -B build . && make -C build -j vision_processor"
+              echo "  cmake -B build . && make -C build -j ssl-vision-processor"
               echo
               echo "Camera SDKs (Spinnaker, mvIMPACT) are proprietary and not"
               echo "packaged here; the OpenCV and DC1394 backends are available."

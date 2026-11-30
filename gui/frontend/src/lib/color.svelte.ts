@@ -158,7 +158,7 @@ export interface ColorConfigData {
   pink: RGB;
 }
 
-// vision_processor's own fallbacks, from the host's schema -- what a camera
+// ssl-vision-processor's own fallbacks, from the host's schema -- what a camera
 // runs for anything neither it nor the shared defaults set.
 export function defaultColorConfig(): ColorConfigData {
   const rgb = (cls: ColorClass): RGB => {
@@ -247,7 +247,7 @@ function fromBlock(block: Block, base: ColorConfigData): ColorConfigData {
   return out;
 }
 
-// What a camera runs before its own overrides: vision_processor's built-in
+// What a camera runs before its own overrides: ssl-vision-processor's built-in
 // fallbacks under the document's shared defaults.color.
 function inheritedColor(): ColorConfigData {
   return fromBlock(

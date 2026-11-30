@@ -1,9 +1,9 @@
-# vision_processor's Debian package
+# ssl-vision-processor's Debian package
 
-`ssl-vision-processor` packages `vision_processor` for Ubuntu LTS releases, with one systemd service per camera. It's
+`ssl-vision-processor` packages `ssl-vision-processor` for Ubuntu LTS releases, with one systemd service per camera. It's
 independent of the GUI's package (`gui/packaging/`): neither depends on the other, they share no files, and each
 installs alone. The one thing they share is the `rcssl` group, which both create (idempotently, via sysusers). The
-GUI's `-runCameras` uses whichever `vision_processor` is on `PATH`, this package's or a source build.
+GUI's `-runCameras` uses whichever `ssl-vision-processor` is on `PATH`, this package's or a source build.
 
 ## Building
 
@@ -20,7 +20,7 @@ mvIMPACT can't be redistributed this way; a restricted release is a separate, la
 
 ### Why Docker
 
-`vision_processor` links against shared libraries whose versions differ by release (OpenCV is `406` on 24.04 and `410` on
+`ssl-vision-processor` links against shared libraries whose versions differ by release (OpenCV is `406` on 24.04 and `410` on
 26.04; FFmpeg 6 and 8), so a package only installs on the release it was built on. The
 [`Dockerfile`](Dockerfile) is that build machine: a stock `ubuntu:<release>` with the release's `-dev` packages and the
 packaging tools. Nothing from it ships. It's not nix: an Ubuntu package has to be built against Ubuntu's libraries.
@@ -48,21 +48,21 @@ built differently. The maintainer scripts, units and `ssl-vision-processor-camer
 
 ## What it installs
 
-| File in `packaging/`                    | Installed as                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------ |
-| (built)                                 | `/usr/bin/vision_processor`                                                          |
-| `ssl-vision-processor-cameras`          | `/usr/bin/`: sets up cameras, system or `--user`. The setup logic lives here         |
-| `ssl-vision-processor@.service`         | The system service template, one instance per camera ID, as `rcssl-vp`, hardened     |
-| `ssl-vision-processor@.user.service`    | The same as a user service template                                                  |
-| `configure-service`                     | `/usr/lib/ssl-vision-processor/`: applies the setup answers, through the command     |
-| `debian/templates`, `debian/config`     | The two debconf questions: run cameras as services, and which camera IDs             |
-| `debian/postinst`, `prerm`, `postrm`    | Users, udev, then the answers or an upgrade's restart; stop on remove; purge         |
-| `sysusers.conf`                         | The `rcssl` group and the `rcssl-vp` user                                            |
-| `udev/70-ssl-vision-processor-*.rules`  | One file per camera family: V4L and IIDC FireWire devices for the `video` group      |
-| `default`                               | `/etc/default/ssl-vision-processor` (conffile): environment for every camera         |
-| `vision_processor.1`, `ssl-vision-processor-cameras.1` | The man pages                                                         |
-| `changelog`, `copyright`                | The Debian changelog (one entry, pointing at the releases) and licenses              |
-| `deb-version.sh`                        | The version, from git; the same scheme as the GUI's, plus `~ubuntu<release>`         |
+| File in `packaging/`                                       | Installed as                                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| (built)                                                    | `/usr/bin/ssl-vision-processor`                                                  |
+| `ssl-vision-processor-cameras`                             | `/usr/bin/`: sets up cameras, system or `--user`. The setup logic lives here     |
+| `ssl-vision-processor@.service`                            | The system service template, one instance per camera ID, as `rcssl-vp`, hardened |
+| `ssl-vision-processor@.user.service`                       | The same as a user service template                                              |
+| `configure-service`                                        | `/usr/lib/ssl-vision-processor/`: applies the setup answers, through the command |
+| `debian/templates`, `debian/config`                        | The two debconf questions: run cameras as services, and which camera IDs         |
+| `debian/postinst`, `prerm`, `postrm`                       | Users, udev, then the answers or an upgrade's restart; stop on remove; purge     |
+| `sysusers.conf`                                            | The `rcssl` group and the `rcssl-vp` user                                        |
+| `udev/70-ssl-vision-processor-*.rules`                     | One file per camera family: V4L and IIDC FireWire devices for the `video` group  |
+| `default`                                                  | `/etc/default/ssl-vision-processor` (conffile): environment for every camera     |
+| `ssl-vision-processor.1`, `ssl-vision-processor-cameras.1` | The man pages                                                                    |
+| `changelog`, `copyright`                                   | The Debian changelog (one entry, pointing at the releases) and licenses          |
+| `deb-version.sh`                                           | The version, from git; the same scheme as the GUI's, plus `~ubuntu<release>`     |
 
 Each system camera `N` is configured in `/etc/rcssl/vision-processor/camN.yml`, works in
 `/var/lib/rcssl/vision-processor/camN` (its debug images go to `img/` there) and caches OpenCL kernels in
@@ -100,13 +100,13 @@ Rusticl also needs `RUSTICL_ENABLE=radeonsi` in `/etc/default/ssl-vision-process
 
 The CPU fallback doesn't work everywhere yet, so those machines need a GPU's OpenCL driver:
 
-| Release | PoCL | CPU fallback                                                                                         |
-| ------- | ---- | ---------------------------------------------------------------------------------------------------- |
-| 24.04   | 5.0  | Works                                                                                                |
-| 26.04   | 6.0  | Doesn't work: it refuses one of vision_processor's image formats (`Image creation error: -59`)       |
+| Release | PoCL | CPU fallback                                                                                       |
+| ------- | ---- | -------------------------------------------------------------------------------------------------- |
+| 24.04   | 5.0  | Works                                                                                              |
+| 26.04   | 6.0  | Doesn't work: it refuses one of ssl-vision-processor's image formats (`Image creation error: -59`) |
 
 On 26.04 the warning at install says so when there's no GPU driver. Mesa's software Rusticl
-(`mesa-opencl-icd` with `RUSTICL_ENABLE=llvmpipe`) does run vision_processor there, and `deb-check.sh` uses it to stand
+(`mesa-opencl-icd` with `RUSTICL_ENABLE=llvmpipe`) does run ssl-vision-processor there, and `deb-check.sh` uses it to stand
 in for a GPU; it isn't the package's default.
 
 Ubuntu 22.04 isn't built. Its PoCL (1.8, LLVM 13) fails on CPUs newer than its LLVM, such as AMD Zen 4 and 5
