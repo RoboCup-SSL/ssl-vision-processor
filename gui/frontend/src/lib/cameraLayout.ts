@@ -109,7 +109,7 @@ export function hostName(camera: CameraDoc): string {
 
 // One color per host, so a split like "host-a covers both left regions"
 // reads at a glance.
-// Tailwind classes from the theme (gui/CLAUDE.md: no hex in components);
+// Tailwind classes from the theme (gui/ARCHITECTURE.md: no hex in components);
 // written out whole so Tailwind generates each. The first is the GUI's
 // primary.
 const HOST_COLORS = [

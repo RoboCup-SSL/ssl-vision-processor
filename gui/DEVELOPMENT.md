@@ -146,6 +146,36 @@ network.
 `make release-check` exercises the release binary from outside, with and without `-runCameras`. A first run publishes
 nothing, so it's safe on any network.
 
+Tests prefer the real thing to a mock wherever it's cheap: the hub's tests dial a real `httptest.Server` with a real
+WebSocket client, and the config and server tests load real `testdata/*.yml` fixtures. Real multicast is tested over
+loopback (`internal/multicast/mctest` has the helpers). Ubuntu ships loopback with multicast off, so those tests skip
+until `../scripts/lo-multicast.sh on`; under `CI` they fail instead.
+
+**Never run a host on the e2e fixture without moving it to a private multicast group,** as `frontend/e2e/serve.mjs`
+does. On the league defaults it would publish the fixture's calibration (a camera under the field) to every real host
+on the network; that once wedged a live camera for days.
+
+In the frontend, logic lives in `.ts` modules with plain Vitest tests next to them. Components are tested through
+`@testing-library/svelte`, in `<Component>.svelte.test.ts` files (the extra `.svelte` keeps the name apart from a
+same-named module's test on case-insensitive filesystems). jsdom has no layout, SVG screen transforms, pointer
+capture or canvas: `src/lib/testing/dom.ts` stubs them per test, and `src/test-setup.ts` fills in what every component
+needs. A component whose props its parent binds is tested through a harness that binds them the same way
+(`src/lib/testing/YuvHarness.svelte`). A `test.fail()` in the browser tests marks a known bug: when it starts passing,
+the bug is fixed and the marker comes out.
+
+### Adding to the API
+
+- **A route** goes through `api.Route` (typed input and output) or `api.Raw`, never `mux.Handle`, so the spec stays
+  complete. The handler's doc comment is its API summary (first sentence) and description. List every error code it
+  can return in its `api.Doc`; the `cmd` tests fail otherwise.
+- **A response** never sends `null` for a slice, array or map, or for an `omitempty` field, and fixed-value strings
+  carry an `enum:` tag, so the generated TypeScript types are exact. `responses_test.go` checks real responses
+  against the spec.
+- **A WebSocket topic** is added once, in `cmd/ssl-vision-processor-gui/topics.go`, with `newTopic`, and published
+  through it. `TestEveryTopicMatchesItsSchema` has to see it published.
+- **An alert code** is worded by the frontend: after adding one, regenerate the code list with `make generate`, and
+  `alerts.test.ts` checks the GUI words it.
+
 ## Live video
 
 The Camera Settings tab shows the selected camera's live video beside its `camera:` settings (driver, device,

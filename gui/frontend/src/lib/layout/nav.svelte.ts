@@ -1,6 +1,6 @@
 // Shared navigation state for the two-column shell: which vision-role
 // instance and which config category are selected. A module-level $state
-// object, per the project convention (see CLAUDE.md).
+// object, per the project convention (see gui/ARCHITECTURE.md).
 import { CONFIG_CATEGORIES, type ConfigCategory } from "./configCategories";
 import { config, changesFor, type Section } from "../config.svelte";
 import { preferences } from "../preferences.svelte";

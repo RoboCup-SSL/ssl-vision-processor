@@ -27,14 +27,12 @@ Owner per finding: **Will** (Go/Svelte) or **Claude** (build/CI/packaging/docs i
 
 ## Status
 
-Updated 2026-11-29. **Open** 11 · **Partial** 1 · **Done** 55 · **v2.1** 3 · **Dropped/merged** 3. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
+Updated 2026-11-29. **Open** 9 · **Partial** 1 · **Done** 56 · **v2.1** 3 · **Dropped/merged** 4. Each finding below keeps its own *Progress* or *Done* note; this table is the index. Statuses: open, partial, done, v2.1 (deferred to that release), dropped, merged.
 
 *2026-11-29:* the `vision_processor` binary is now `ssl-vision-processor` everywhere (CMake target, package, GUI, docs), with Felix's approval. Notes in this file keep the name they were written with.
 
 **Next up** (MVP gate order; see the end of this file):
-All blockers are fixed. Left of the MVP gate: T2-10 (lab machine).
-
-**Needs the lab PoE machine:** T2-10.
+All blockers are fixed, and nothing is left of the MVP gate.
 
 | ID | Sev | Owner | Item | Status |
 |---|---|---|---|---|
@@ -58,7 +56,7 @@ All blockers are fixed. Left of the MVP gate: T2-10 (lab machine).
 | T2-7 | nit | Will | staticcheck hits | done |
 | T2-8 | major | Will | one vision_processor's video restarts are reported as two senders | done |
 | T2-9 | major | Will | duplicate video packets (several interfaces) break the picture, no warning | done |
-| T2-10 | major | Will + Claude | console warnings while vision/GC use the PoE camera NICs | open (needs lab machine) |
+| T2-10 | major | Will + Claude | console warnings while vision/GC use the PoE camera NICs | dropped |
 | T3-1 | major | Will | WS topic contract in three places | done |
 | T3-2 | major | Will | generated `paths` unused | done |
 | T3-3 | major | Will | naming pass before freezing API 1.0 | done |
@@ -84,7 +82,7 @@ All blockers are fixed. Left of the MVP gate: T2-10 (lab machine).
 | T5-10 | — | — | phone widths | dropped |
 | T5-11 | nit | Will | Gamma toggle label | done |
 | T6-1 | major | Claude (Will reviews) | `ARCHITECTURE.md` drift | done |
-| T6-2 | minor | Claude (Will decides) | `CLAUDE.md` vs `ARCHITECTURE.md` split | open |
+| T6-2 | minor | Claude (Will decides) | `CLAUDE.md` vs `ARCHITECTURE.md` split | done |
 | T6-3 | minor | Claude | frontend README describes old tabs | done |
 | T6-4 | minor | Claude | README relative links break when shipped | done |
 | T6-5 | major | Claude + Will | quick start stops at first save | done |
@@ -296,6 +294,8 @@ Workaround: untick those interfaces on the Network page.
 To collect there, with the PoE interfaces ticked: the exact warning lines and which program prints them, `ip -br addr`, `ip route`, `sysctl net.ipv4.conf.all.rp_filter`, and `GET /api/network` and `/api/alerts`. Then the same with them unticked.
 Idea, pending the cause: automatic selection skips link-local (169.254/16) interfaces while another is usable. Static PoE ports look like any other NIC, so those would need a hint on the Network page instead.
 
+*Dropped 2026-11-29 (Will):* until Will sees it again on the lab network, where it will be obvious. Reopen with what's listed above.
+
 *2026-11-25:* T2-9's alert may name the cause: check whether it appears there with the PoE interfaces ticked. It won't if the prints come from something other than one sender being heard twice.
 
 ### Track 3: API / OpenAPI contract
@@ -502,6 +502,8 @@ Fix: correct both. Then decide which document is canonical for humans (below).
 **T6-2 | minor | Claude (Will decides) | `gui/CLAUDE.md` (384 lines) vs `gui/ARCHITECTURE.md` (429)**
 The design rationale is split between an agent-facing file and the human architecture doc, and some of it exists only in `CLAUDE.md`: the drop-stale hub channels, why `WriteTimeout` must not be set, `Pdeathsig` and process groups, the sslnet rationale. Human contributors don't read `CLAUDE.md`, and two copies are how T6-1 happened.
 Fix: make `ARCHITECTURE.md` the single home for decisions and gotchas, and slim `CLAUDE.md` to commands, rules and links into it.
+
+*Done 2026-11-29 (Claude, at Will's request):* `ARCHITECTURE.md` is the one home for the architecture, rewritten for human readers in the style of Will's ssl-docs pages (overview first, Title Case headings, bold key rules, diagrams and tables); some of the deeper "why" is left out, by Will's choice. It gains the stack, field coordinates, the frontend's structure, the hub's channel rules, the HTTP server rules and the open design questions. The testing and adding-to-the-API conventions moved to `DEVELOPMENT.md`. `CLAUDE.md` is now instructions for any coding agent, not Claude only: commands, safety, Go and frontend rules, links to the human docs. Source comments that cited `CLAUDE.md` now cite `ARCHITECTURE.md`.
 
 **T6-3 | minor | Claude | `gui/frontend/README.md:8-18`**
 It describes a tab bar with "the shared Overview, Network, Field Dimensions, Camera Layout and Advanced". The real tab bar is Live Field, Teams, Network, Dimensions, Layout | Camera, Geometry, Color. There is no Overview, and Advanced isn't in it. It also defers to "the root README" for the snapshot same-filesystem limitation, but that's documented in `ARCHITECTURE.md`. Fix both.

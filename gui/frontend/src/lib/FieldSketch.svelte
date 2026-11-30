@@ -30,7 +30,7 @@
   }: Props = $props();
 
   // Field coordinates: origin at center, +x toward one goal, +y toward one
-  // touchline (see gui/CLAUDE.md / internal/geometry/field.go). SVG is
+  // touchline (see gui/ARCHITECTURE.md / internal/geometry/field.go). SVG is
   // y-down, so the viewBox flips y to draw with +y pointing up, matching the
   // physical convention instead of mirroring it.
   const margin = SKETCH_MARGIN;
