@@ -1,0 +1,16 @@
+#!/bin/sh
+# Asks the package's setup questions. Like any debconf question, each is asked
+# once; sudo dpkg-reconfigure ssl-vision-processor asks again. Which physical
+# camera each one is isn't asked: it's often not plugged in yet.
+set -e
+
+. /usr/share/debconf/confmodule
+
+db_input high ssl-vision-processor/service || true
+db_go || true
+
+db_get ssl-vision-processor/service
+if [ "$RET" != none ]; then
+	db_input high ssl-vision-processor/cameras || true
+	db_go || true
+fi

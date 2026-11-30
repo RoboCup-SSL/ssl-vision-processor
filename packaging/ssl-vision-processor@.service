@@ -1,0 +1,70 @@
+# One ssl-vision-processor as a system service, for camera %i (0 to 7, the league's
+# camera IDs): systemctl enable --now ssl-vision-processor@2 runs camera 2,
+# configured in /etc/rcssl/vision-processor/cam2.yml. Set cameras up with
+# ssl-vision-processor-cameras, or the package's setup questions: sudo
+# dpkg-reconfigure ssl-vision-processor.
+#
+# This file is replaced on upgrade. To change anything else, use a drop-in that
+# upgrades keep: sudo systemctl edit ssl-vision-processor@ (every camera) or
+# ssl-vision-processor@2 (one). Environment for every camera, such as OpenCL
+# settings, goes in /etc/default/ssl-vision-processor.
+#
+# %E is /etc here and ~/.config in the user service, %S /var/lib and
+# ~/.local/state, %C /var/cache and ~/.cache: the two services are the same
+# but for the user and the hardening.
+
+[Unit]
+Description=SSL Vision Processor, camera %i (RoboCup SSL)
+Documentation=man:ssl-vision-processor(1) man:ssl-vision-processor-cameras(1)
+Wants=network-online.target
+After=network-online.target
+# Fails with a clear status, not ssl-vision-processor's "bad file".
+AssertPathExists=%E/rcssl/vision-processor/cam%i.yml
+
+[Service]
+Type=exec
+User=rcssl-vp
+Group=rcssl
+# Cameras (V4L, FireWire) and the GPU's render node.
+SupplementaryGroups=video render
+EnvironmentFile=-/etc/default/ssl-vision-processor
+# A camera without a source yet is skipped, not started to fail and restart
+# again and again. It starts once ssl-vision-processor-cameras add gives it
+# one. (Until ssl-vision-processor can wait for one itself.)
+ExecCondition=/usr/bin/ssl-vision-processor-cameras ready %i
+ExecStart=/usr/bin/ssl-vision-processor %E/rcssl/vision-processor/cam%i.yml
+# ssl-vision-processor writes its debug images to img/ in its working folder: one
+# folder per camera.
+StateDirectory=rcssl/vision-processor/cam%i rcssl/vision-processor/cam%i/img
+StateDirectoryMode=0750
+WorkingDirectory=%S/rcssl/vision-processor/cam%i
+# OpenCL drivers cache compiled kernels under XDG_CACHE_HOME (PoCL, Intel's,
+# Mesa's), so a restart doesn't compile them again.
+CacheDirectory=rcssl/vision-processor
+Environment=XDG_CACHE_HOME=%C/rcssl/vision-processor
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+# Not MemoryDenyWriteExecute: OpenCL drivers compile kernels at run time, into
+# memory that's written and then executed. Not ProtectClock: on systemd 249
+# (Ubuntu 22.04) it also blocks every device, cameras and GPUs included, and
+# the empty CapabilityBoundingSet already stops setting the clock.
+
+[Install]
+WantedBy=multi-user.target

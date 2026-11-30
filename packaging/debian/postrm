@@ -1,0 +1,34 @@
+#!/bin/sh
+# Remove leaves each camera's enable link and configuration, so a reinstall
+# runs the same cameras: with the unit file gone, the link does nothing. Purge
+# removes everything the package and ssl-vision-processor-cameras made for the
+# system services: the links, the cameras' configuration, the debug images and
+# kernel cache, and the debconf answers. Users' own cameras (--user) are
+# theirs.
+set -e
+
+package=ssl-vision-processor
+
+if [ -d /run/systemd/system ]; then
+	systemctl --system daemon-reload >/dev/null || true
+fi
+
+case "$1" in
+purge)
+	# Made by systemctl enable for each camera; drop-in folders aren't links.
+	find /etc/systemd/system -type l -name "$package@*.service" -delete 2>/dev/null || true
+	rm -f /etc/rcssl/vision-processor/cam[0-7].yml
+	rm -rf /var/lib/rcssl/vision-processor /var/cache/rcssl/vision-processor
+	# The shared rcssl folders only if no other tool uses them.
+	for dir in /etc/rcssl/vision-processor /etc/rcssl /var/lib/rcssl /var/cache/rcssl; do
+		rmdir --ignore-fail-on-non-empty "$dir" 2>/dev/null || true
+	done
+
+	if [ -e /usr/share/debconf/confmodule ]; then
+		. /usr/share/debconf/confmodule
+		db_purge
+	fi
+	;;
+esac
+
+exit 0

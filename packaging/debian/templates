@@ -1,0 +1,29 @@
+Template: ssl-vision-processor/service
+Type: select
+Choices-C: none, boot, now
+Choices: Don't run cameras as services, Start them at boot, Start them at boot and now
+Default: none
+Description: Run cameras on this machine as system services?
+ Each camera gets its own service, ssl-vision-processor@<camera>, which runs
+ ssl-vision-processor as the rcssl-vp user. Its configuration is
+ /etc/rcssl/vision-processor/cam<camera>.yml.
+ .
+ Otherwise, run cameras as your own user services
+ (ssl-vision-processor-cameras --user add), from the GUI
+ (ssl-vision-processor-gui -runCameras), or by hand.
+ .
+ To change this later: sudo dpkg-reconfigure ssl-vision-processor
+
+Template: ssl-vision-processor/cameras
+Type: multiselect
+Choices: 0, 1, 2, 3, 4, 5, 6, 7
+Description: Cameras this machine runs:
+ By league camera ID: on a field with several cameras each has its own, as
+ in /usr/share/doc/ssl-vision-processor/camera_ids.png. One machine can run
+ several. A camera left out here is stopped and disabled; its configuration
+ file is kept.
+ .
+ Which physical camera each one is comes later, once it's plugged in: a
+ camera's service doesn't start until it has one. ssl-vision-processor-cameras
+ devices lists the cameras found, and ssl-vision-processor-cameras add
+ <camera> <source> assigns one.

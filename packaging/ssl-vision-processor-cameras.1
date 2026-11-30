@@ -1,0 +1,146 @@
+.\" ssl-vision-processor-cameras's man page, installed by the ssl-vision-processor package.
+.TH SSL-VISION-PROCESSOR-CAMERAS 1 "" "ssl-vision-processor" "RoboCup SSL"
+.SH NAME
+ssl-vision-processor-cameras \- set up the cameras this machine runs
+.SH SYNOPSIS
+.B ssl-vision-processor-cameras
+.RB [ \-\-user ]
+.B list
+.br
+.B ssl-vision-processor-cameras
+.RB [ \-\-user ]
+.B add
+.RB [ \-\-now " | " \-\-boot " | " \-\-no\-start ]
+.I camera
+.RI [ source ]
+.br
+.B ssl-vision-processor-cameras
+.RB [ \-\-user ]
+.B remove
+.I camera
+.br
+.B ssl-vision-processor-cameras
+.RB [ \-\-user ]
+.B source
+.I camera
+.br
+.B ssl-vision-processor-cameras
+.RB [ \-\-user ]
+.B ready
+.I camera
+.br
+.B ssl-vision-processor-cameras devices
+.br
+.B ssl-vision-processor-cameras opencl
+.SH DESCRIPTION
+Each camera runs as its own
+.BR ssl-vision-processor (1)
+service. Without
+.BR \-\-user ,
+these are system services,
+.BR ssl-vision-processor@N ,
+running as the rcssl-vp user and configured in
+.IR /etc/rcssl/vision-processor/camN.yml :
+run it with sudo. The package's setup questions
+.RB ( "sudo dpkg-reconfigure ssl-vision-processor" )
+use the same commands.
+.PP
+With
+.BR \-\-user ,
+they're your own user services, configured in
+.IR ~/.config/rcssl/vision-processor/camN.yml ,
+with
+.I ~/.local/state/rcssl/vision-processor/camN
+as the working folder. The camera and the GPU are opened as you, which may
+need the video and render groups;
+.B add
+says if you're not in one. User services stop when you log out unless
+lingering is on:
+.BR "loginctl enable-linger" .
+.PP
+.I camera
+is the league's camera ID, 0 to 7.
+.I source
+is one of:
+.TP
+.I /dev/v4l/by-id/...
+A video device by its stable name, which stays the same when cameras are
+plugged in a different order.
+.I /dev/video0
+and the like work too, but can change.
+.TP
+.BI firewire: N
+The Nth FireWire (IIDC) camera, from 0, in GUID order.
+.TP
+A video file's full path, or a stream's URL
+For testing. A file is read once, as fast as it can be processed, and its
+service then stops.
+.TP
+.B none
+No camera yet: the camera's service doesn't start until it has one. The
+package's setup questions set cameras up this way, since cameras often aren't
+plugged in at install time.
+.SH COMMANDS
+.TP
+.B list
+The cameras set up here: whether each service is enabled, its state and its
+source.
+.TP
+.B add
+Writes the camera's configuration file for
+.IR source ,
+or without one, a new camera's with no source and an existing one unchanged,
+then enables its service and (re)starts it if it has a source
+.RB ( \-\-now ,
+the default), enables it and restarts it only if it's running
+.RB ( \-\-boot ),
+or leaves the service alone
+.RB ( \-\-no\-start ).
+A configuration file that exists is kept but for
+.B cam_id
+and the camera section's
+.BR driver ,
+.B device
+and
+.B id
+lines. It refuses a source another camera uses, and with
+.BR \-\-user ,
+a camera that's also a system service here.
+.TP
+.B remove
+Stops and disables the camera's service. Its configuration file is kept.
+.TP
+.B source
+Prints the source in the camera's configuration file.
+.TP
+.B ready
+Exits 0 if the camera has a source this build can open, and otherwise says
+so and exits 1. Its service runs this first, and skips the camera without
+one.
+.TP
+.B devices
+The cameras plugged in now, as sources for
+.BR add .
+.TP
+.B opencl
+The GPUs and OpenCL drivers installed, and the driver package a GPU is
+missing. Without a GPU's driver, ssl-vision-processor runs on the CPU (PoCL),
+much slower.
+.SH EXAMPLES
+.nf
+sudo ssl-vision-processor-cameras add 0 /dev/v4l/by-id/usb-046d_C920_1234-video-index0
+sudo ssl-vision-processor-cameras add 1 firewire:0
+ssl-vision-processor-cameras --user add 2 /dev/video0
+journalctl -u ssl-vision-processor@0
+.fi
+.SH FILES
+.TP
+.I /etc/default/ssl-vision-processor
+Environment for every system camera service, such as OpenCL settings.
+.TP
+.I ~/.config/rcssl/vision-processor/environment
+The same for your user services.
+.SH SEE ALSO
+.BR ssl-vision-processor (1),
+.BR systemctl (1),
+.BR journalctl (1)
