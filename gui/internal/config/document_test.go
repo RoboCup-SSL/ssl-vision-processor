@@ -5,6 +5,7 @@ import (
 	"github.com/RoboCup-SSL/ssl-vision-processor/gui/internal/geometry"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -221,8 +222,10 @@ func TestDiffReportsANewBlockAsOneChange(t *testing.T) {
 	}
 }
 
-func TestRenderMergesDefaultsAndInjectsDerivedKeys(t *testing.T) {
+func TestRenderWritesOnlyBootstrapSettings(t *testing.T) {
 	doc := loadFixture(t)
+	doc.Defaults["network"] = map[string]any{"vision_ip": "224.5.23.2", "gc_port": 10003}
+	doc.Cameras[0].Config["network"] = map[string]any{"vision_port": 10020}
 
 	data, err := Render(doc, doc.Cameras[0], "vision.yml")
 	if err != nil {
@@ -234,23 +237,9 @@ func TestRenderMergesDefaultsAndInjectsDerivedKeys(t *testing.T) {
 		t.Fatalf("Unmarshal render: %v\n%s", err, data)
 	}
 
-	camera := got["camera"].(map[string]any)
-	if camera["driver"] != "OPENCV" || camera["width"] != 1920 {
-		t.Errorf("camera = %v, want the default driver merged with the camera's own width", camera)
-	}
-
-	color := got["color"].(map[string]any)
-	if color["reference_force"] != 0.1 || color["orange"].([]any)[0] != 200 {
-		t.Errorf("color = %v, want default force with the camera's orange override", color)
-	}
-
-	geom := got["geometry"].(map[string]any)
-	if got["cam_id"] != 0 || geom["camera_amount"] != 2 || len(geom["line_corners"].([]any)) != 4 {
-		t.Errorf("cam_id=%v geometry=%v, want derived cam_id 0, camera_amount 2, 4 corners", got["cam_id"], geom)
-	}
-
-	if !strings.Contains(string(data), "- [1131, 949]") {
-		t.Errorf("corners should render as flow pairs:\n%s", data)
+	want := map[string]any{"network": map[string]any{"vision_ip": "224.5.23.2", "vision_port": 10020}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("render = %v, want %v", got, want)
 	}
 }
 
@@ -274,7 +263,7 @@ func TestRenderAllOnlyWritesChangedFiles(t *testing.T) {
 		t.Fatalf("unchanged render rewrote the file")
 	}
 
-	doc.Cameras[0].Config["camera"].(map[string]any)["width"] = 1280
+	doc.Cameras[0].Config["network"] = map[string]any{"vision_port": 10020}
 	renderAll(doc, filepath.Dir(path), "vision.yml")
 
 	if info, _ := os.Stat(path); info.ModTime().Equal(old) {

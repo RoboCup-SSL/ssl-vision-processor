@@ -43,8 +43,9 @@ func TestFakeVisionProcessor(t *testing.T) {
 	os.Exit(0)
 }
 
-// An edit to a startup-only setting through the API restarts the camera's
-// ssl-vision-processor; an edit to a live one only rewrites its config.yml. The
+// An edit to a bootstrap setting through the API rewrites the camera's
+// config.yml and restarts its ssl-vision-processor; any other edit touches
+// neither. The
 // fixture's camera 1 gets a config_path too, but opens camera 0's device, so
 // it's held back.
 func TestEditRestartsSupervisedVisionProcessor(t *testing.T) {
@@ -117,25 +118,29 @@ func TestEditRestartsSupervisedVisionProcessor(t *testing.T) {
 	resp.Body.Close()
 	checkResponse(t, "/api/processes", body)
 
-	if r := patch(t, srv, `{"defaults":{"thresholds":{"score":9}}}`, ""); r.StatusCode != http.StatusOK {
-		t.Fatalf("live patch = %d", r.StatusCode)
+	if r := patch(t, srv, `{"defaults":{"thresholds":{"score":9},"camera":{"exposure":7}}}`, ""); r.StatusCode != http.StatusOK {
+		t.Fatalf("non-bootstrap patch = %d", r.StatusCode)
 	}
 
 	time.Sleep(1500 * time.Millisecond)
 
 	if n := starts(); n != 1 {
-		t.Fatalf("a live setting restarted it: %d starts", n)
+		t.Fatalf("a non-bootstrap setting restarted it: %d starts", n)
 	}
 
-	if data, _ := os.ReadFile(cfg); !strings.Contains(string(data), "score: 9") {
-		t.Errorf("config.yml wasn't rewritten:\n%s", data)
+	if data, _ := os.ReadFile(cfg); strings.Contains(string(data), "score") || strings.Contains(string(data), "exposure") {
+		t.Errorf("config.yml holds more than bootstrap settings:\n%s", data)
 	}
 
-	if r := patch(t, srv, `{"defaults":{"camera":{"exposure":7}}}`, ""); r.StatusCode != http.StatusOK {
-		t.Fatalf("startup patch = %d", r.StatusCode)
+	if r := patch(t, srv, `{"defaults":{"network":{"vision_port":10020}}}`, ""); r.StatusCode != http.StatusOK {
+		t.Fatalf("bootstrap patch = %d", r.StatusCode)
 	}
 
 	waitFor("restart after edit", func() bool { return starts() == 2 && running() })
+
+	if data, _ := os.ReadFile(cfg); !strings.Contains(string(data), "vision_port: 10020") {
+		t.Errorf("config.yml wasn't rewritten:\n%s", data)
+	}
 
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/processes/0/restart", nil)
 	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusOK {
@@ -150,69 +155,6 @@ func TestRestartUnsupervisedIs404(t *testing.T) {
 
 	if rec := do(t, h, http.MethodPost, "/api/processes/0/restart", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
-	}
-}
-
-// A field change unlocks the camera's calibration, solved against the old
-// field, and restarts its ssl-vision-processor so it calibrates again.
-func TestFieldChangeUnlocksAndRestarts(t *testing.T) {
-	t.Setenv("FAKE_VISION_PROCESSOR", "1")
-
-	h, srv := testHostWith(t, hostOptions{
-		imgDir:    t.TempDir(),
-		vpCommand: []string{os.Args[0], "-test.run=^TestFakeVisionProcessor$", "--"},
-	}, func(d *config.Document) {
-		d.Cameras[0].ConfigPath = "cam0.yml"
-	})
-	cfg := h.store.InDir("cam0.yml")
-
-	if doc, _ := h.store.Working(); doc.Cameras[0].Calibration == nil {
-		t.Fatal("fixture camera 0 has no locked calibration")
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-
-	go func() { done <- h.procs.Run(ctx) }()
-
-	t.Cleanup(func() {
-		cancel()
-		<-done
-	})
-
-	starts := func() int {
-		data, _ := os.ReadFile(cfg + ".starts")
-
-		return strings.Count(string(data), "start")
-	}
-
-	waitFor := func(what string, cond func() bool) {
-		t.Helper()
-
-		deadline := time.Now().Add(10 * time.Second)
-		for !cond() {
-			if time.Now().After(deadline) {
-				t.Fatalf("timed out waiting for %s", what)
-			}
-
-			time.Sleep(20 * time.Millisecond)
-		}
-	}
-
-	waitFor("first start", func() bool { return starts() == 1 })
-
-	if r := patch(t, srv, `{"field":{"fieldLength":8000}}`, ""); r.StatusCode != http.StatusOK {
-		t.Fatalf("field patch = %d", r.StatusCode)
-	}
-
-	waitFor("restart", func() bool { return starts() == 2 })
-
-	if doc, _ := h.store.Working(); doc.Cameras[0].Calibration != nil {
-		t.Error("calibration still locked after the field changed")
-	}
-
-	if h.geom.LiveCalibration(0) != nil {
-		t.Error("host still holds a calibration for camera 0")
 	}
 }
 

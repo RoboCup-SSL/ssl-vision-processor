@@ -268,19 +268,19 @@ starts the host already has that access.
 
 ### Each Camera's config.yml
 
-ssl-vision-processor doesn't take its configuration over the network yet. Until it does, each local camera with a
-`config_path` gets its `config.yml` **generated** from `vision.yml`: `defaults` merged with the camera's own settings,
-plus `cam_id`, `camera_amount` and `line_corners`, which the host works out. The file is rewritten on every change
-that alters it, and says at the top that it's generated.
+Each local camera with a `config_path` gets a `config.yml` **generated** from `vision.yml` that holds only the
+bootstrap settings, `network.vision_ip` and `network.vision_port` (`Document.Bootstrap`): the group
+ssl-vision-processor announces on and is to receive its configuration on. Everything else is to come over the network
+(PR #66); until the host pushes it, ssl-vision-processor runs on its own fallbacks for every other key, `cam_id`
+included. The file is rewritten on every change that alters it, and says at the top that it's generated.
 
-ssl-vision-processor reloads `thresholds`, `tracking`, `color` and `debug` from the file within a second. It reads
-`geometry`, `camera`, `network` and `stream` only at startup.
+`Document.Rendered`, the full merged config with `cam_id`, `camera_amount` and `line_corners`, is still what the GUI
+shows as a camera's effective config, and what a network push would send.
 
 The Camera page edits a camera's `camera:` block, with ssl-vision-processor's own fallbacks shown. A new config's
 driver is `DUMMY`, the protocol's "no camera". Controls follow the driver, and validation refuses what
 ssl-vision-processor would misread, such as an unknown driver. `camera.exposure` is microseconds in `vision.yml` for
-every driver; the host converts it to each driver's own unit when it writes `config.yml`
-(`internal/config/exposure.go`).
+every driver. Converting it to each driver's own unit is left to the network config path.
 
 ## Running Cameras Locally
 
@@ -293,13 +293,9 @@ name another binary: to run your own build, put it first on `PATH`. Each process
 `run/cam<id>` in the host's state folder, with an `img` link to its own folder of debug images. That keeps the files
 each camera writes apart, since not all of them carry the camera ID.
 
-The supervisor follows the store like any other subscriber. On each change it renders every camera's config and
-compares it with what that process started with:
-
-- a setting ssl-vision-processor reloads, or one only the host reads: nothing more to do
-- anything else, including settings it doesn't know: restart that camera, once edits have been quiet for a second
-- a change to the field: restart every camera, unlocking each one's calibration while it's stopped, so it calibrates
-  against the new field
+The supervisor follows the store like any other subscriber. On each change it compares every camera's bootstrap
+settings with what that process started with, and restarts a camera whose `vision_ip` or `vision_port` changed once
+edits have been quiet for a second. Nothing else restarts a camera, the field included.
 
 A camera isn't started while it has no driver chosen (state `no_camera`), or while a camera with a lower ID uses the
 same capture device (state `conflict`). Both raise an alert, and the camera starts on its own once it's fixed. A

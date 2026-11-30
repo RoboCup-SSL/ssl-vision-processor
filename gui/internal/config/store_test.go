@@ -126,8 +126,9 @@ func TestOpenAppliesAndRenders(t *testing.T) {
 	}
 
 	rendered, err := os.ReadFile(filepath.Join(filepath.Dir(path), "config-0.yml"))
-	if err != nil || !strings.Contains(string(rendered), "cam_id: 0") {
-		t.Errorf("rendered config.yml = %q (%v), want cam_id 0", rendered, err)
+	// Bootstrap settings only, and the fixture sets none.
+	if err != nil || !strings.HasSuffix(string(rendered), "{}\n") {
+		t.Errorf("rendered config.yml = %q (%v), want an empty bootstrap", rendered, err)
 	}
 
 	if state := s.State(); len(state.Changes) != 0 || state.External != nil {
@@ -653,19 +654,6 @@ func TestLocalCamerasGetConfigPaths(t *testing.T) {
 		}
 
 		devices[driver+" "+device] = c.CameraID
-	}
-}
-
-func TestRenderNamesTheHeightsTableBesideTheSource(t *testing.T) {
-	doc := loadFixture(t)
-
-	data, err := Render(doc, doc.Cameras[0], "/srv/rcssl/vision.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !strings.Contains(string(data), "bot_heights_file: /srv/rcssl/robot-heights.yml\n") {
-		t.Errorf("render = %s\nwant an absolute bot_heights_file", data)
 	}
 }
 

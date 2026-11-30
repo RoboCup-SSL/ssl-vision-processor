@@ -5,8 +5,8 @@ import "math"
 // camera.exposure is microseconds in vision.yml, whatever the driver.
 // config.yml's unit depends on the driver (src/driver/*.cpp): SPINNAKER and
 // MVIMPACT read milliseconds, and OPENCV sends the value × 1000 to V4L2's
-// exposure_time_absolute, which counts 100 µs steps. Render and Import
-// convert; nothing else sees config.yml's unit.
+// exposure_time_absolute, which counts 100 µs steps. migrateV1 converts
+// version 1 documents, which used config.yml's unit.
 
 // microsPerFileUnit is how many µs one config.yml exposure unit is.
 func microsPerFileUnit(driver string) float64 {
@@ -36,14 +36,6 @@ func convertExposure(block map[string]any, factor float64) {
 	}
 
 	block["exposure"] = normalize(math.Round(v*factor*1e6) / 1e6)
-}
-
-// exposureToFile converts a rendered config's exposure from µs to config.yml's
-// unit for its driver.
-func exposureToFile(rendered map[string]any) {
-	if cam, ok := rendered["camera"].(map[string]any); ok {
-		convertExposure(cam, 1/microsPerFileUnit(blockDriver(cam)))
-	}
 }
 
 // migrateV1 converts a version 1 document, whose exposures are config.yml's
