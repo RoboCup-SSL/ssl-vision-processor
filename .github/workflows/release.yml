@@ -85,8 +85,14 @@ jobs:
           path: gui/bin/release
           merge-multiple: true
 
+      # GitHub renames a ~ in an asset's name to a dot, which would leave
+      # SHA256SUMS naming files nobody can download. The packages' own
+      # version keeps its ~, so 2.0.0~alpha.1 still sorts before 2.0.0.
       - name: Checksums
-        run: cd gui/bin/release && sha256sum *.tar.gz *-bin *.deb > SHA256SUMS
+        run: |
+          cd gui/bin/release
+          for f in *~*; do if [ -e "$f" ]; then mv "$f" "${f//\~/-}"; fi; done
+          sha256sum *.tar.gz *-bin *.deb > SHA256SUMS
 
       - name: Draft the release
         env:

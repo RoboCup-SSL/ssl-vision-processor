@@ -209,7 +209,8 @@ One tag releases both programs: the GUI's files above, and ssl-vision-processor'
 
 3. **Pick the version.** `v<major>.<minor>.<patch>`, with `-alpha.<n>`, `-beta.<n>` or `-rc.<n>` for a pre-release:
    `v2.0.0-alpha.1`. The packages' version is the same with `~` for the `-` (`2.0.0~alpha.1`), so it sorts before
-   `2.0.0`. Any tag starting with `v` starts a release.
+   `2.0.0`. Any tag starting with `v` starts a release. The release's file names use `-` instead (GitHub would turn a
+   `~` into a dot): `ssl-vision-processor-gui_2.0.0-alpha.1_amd64.deb`.
 
 4. **Tag and push the tag alone.** Never `git push --tags`, which pushes every local tag:
 
@@ -229,7 +230,7 @@ One tag releases both programs: the GUI's files above, and ssl-vision-processor'
 6. **Check the draft.** Only maintainers see a draft. `gh release view v2.0.0-alpha.1` lists its files:
 
    - the GUI's `amd64` `.tar.gz` and `-bin` (the bare binary), and its `.deb` for `amd64` and `arm64`;
-   - `ssl-vision-processor_*~ubuntu24.04_amd64.deb` and `~ubuntu26.04`;
+   - `ssl-vision-processor_*-ubuntu24.04_amd64.deb` and `-ubuntu26.04`;
    - `SHA256SUMS`.
 
    Download them (`gh release download v2.0.0-alpha.1 -D <empty folder>`), then run

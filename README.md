@@ -20,10 +20,10 @@ see [`gui/DEVELOPMENT.md`](gui/DEVELOPMENT.md).
 
 ## Installing from packages (Ubuntu 24.04, 26.04)
 
-Each release has a `.deb` of ssl-vision-processor per Ubuntu LTS, `ssl-vision-processor_*~ubuntu<release>_amd64.deb`,
+Each release has a `.deb` of ssl-vision-processor per Ubuntu LTS, `ssl-vision-processor_*-ubuntu<release>_amd64.deb`,
 with FireWire and V4L support (not Spinnaker or mvIMPACT). It runs each camera as its own service:
 
-    sudo apt install ./ssl-vision-processor_*~ubuntu24.04_amd64.deb
+    sudo apt install ./ssl-vision-processor_*-ubuntu24.04_amd64.deb
     ssl-vision-processor-cameras devices                   # the cameras plugged in
     sudo ssl-vision-processor-cameras add 0 /dev/v4l/by-id/usb-...-video-index0
     ssl-vision-processor-cameras opencl                    # is the GPU's OpenCL driver installed?
