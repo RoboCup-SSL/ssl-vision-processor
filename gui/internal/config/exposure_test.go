@@ -1,9 +1,6 @@
 package config
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func cameraBlockOf(t *testing.T, s Settings) map[string]any {
 	t.Helper()
@@ -14,33 +11,6 @@ func cameraBlockOf(t *testing.T, s Settings) map[string]any {
 	}
 
 	return block
-}
-
-func TestRenderConvertsExposureForTheDriver(t *testing.T) {
-	for driver, want := range map[string]string{
-		"OPENCV":    "exposure: 0.066",
-		"SPINNAKER": "exposure: 6.6",
-		"MVIMPACT":  "exposure: 6.6",
-	} {
-		doc := Document{Version: Version, Cameras: []Camera{{
-			Config: Settings{"camera": map[string]any{"driver": driver, "exposure": 6600}},
-		}}}
-
-		data, err := Render(doc, doc.Cameras[0], "vision.yml")
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if !strings.Contains(string(data), want) {
-			t.Errorf("%s: want %q in\n%s", driver, want, data)
-		}
-
-		// Auto stays 0.
-		doc.Cameras[0].Config["camera"].(map[string]any)["exposure"] = 0
-		if data, _ := Render(doc, doc.Cameras[0], "vision.yml"); !strings.Contains(string(data), "exposure: 0\n") {
-			t.Errorf("%s auto: got\n%s", driver, data)
-		}
-	}
 }
 
 func TestVersion1ExposureIsMigrated(t *testing.T) {
@@ -79,12 +49,5 @@ cameras:
 
 	if got := cameraBlockOf(t, doc.Cameras[2].Config)["exposure"]; got != 6600 {
 		t.Errorf("camera 2 exposure = %v, want 6600", got)
-	}
-
-	// Every camera renders what it rendered before.
-	for id, want := range map[int]string{0: "exposure: 5\n", 1: "exposure: 5\n", 2: "exposure: 0.066\n"} {
-		if data, _ := Render(doc, doc.Cameras[id], "v"); !strings.Contains(string(data), want) {
-			t.Errorf("camera %d renders\n%s\nwant %q", id, data, want)
-		}
 	}
 }

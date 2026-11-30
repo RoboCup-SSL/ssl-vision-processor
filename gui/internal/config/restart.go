@@ -6,9 +6,10 @@ import (
 )
 
 // RestartKeys lists the settings that differ between two of a camera's
-// rendered config.yml contents (Document.Rendered) and that ssl-vision-processor
-// reads only at startup: everything but live and host-only settings. Unknown
-// keys count, since nothing says ssl-vision-processor reloads them.
+// config.yml contents and that ssl-vision-processor reads only at startup:
+// everything but live and host-only settings. Unknown keys count, since
+// nothing says ssl-vision-processor reloads them. The supervisor passes
+// Document.Bootstrap, which holds only startup settings.
 func RestartKeys(before, after map[string]any) []string {
 	paths := map[string]bool{}
 

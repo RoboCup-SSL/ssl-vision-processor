@@ -387,13 +387,6 @@ func newHost(path string, opts hostOptions) (*host, error) {
 				// A camera held for a device conflict is an alert.
 				publishStatus(wsHub, status)
 			},
-			// A calibration solved against the old field is wrong for the new
-			// one, locked or not; withholding it makes the restart recalibrate.
-			Recalibrate: func(cameraID int) {
-				if _, err := store.UnlockCalibration(cameraID); err != nil {
-					slog.Warn("clearing calibration to recalibrate", "cam", cameraID, "err", err)
-				}
-			},
 		})
 
 		doc, _ := store.Working()

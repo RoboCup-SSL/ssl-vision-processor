@@ -3,8 +3,6 @@ package config
 import (
 	"strings"
 	"testing"
-
-	"gopkg.in/yaml.v3"
 )
 
 func TestCameraCountDefaultsToCamerasRoundedUp(t *testing.T) {
@@ -60,26 +58,18 @@ func TestValidateAllowsOneHostRunningSeveralCameras(t *testing.T) {
 	}
 }
 
-func TestRenderUsesTheLayoutCount(t *testing.T) {
+func TestRenderedUsesTheLayoutCount(t *testing.T) {
 	doc := loadFixture(t)
 	doc.Layout = &Layout{CameraCount: 4}
 
-	data, err := Render(doc, doc.Cameras[0], "vision.yml")
-	if err != nil {
-		t.Fatalf("Render: %v", err)
-	}
-
-	var got map[string]any
-	if err := yaml.Unmarshal(data, &got); err != nil {
-		t.Fatalf("Unmarshal: %v", err)
-	}
+	got := doc.Rendered(doc.Cameras[0])
 
 	if amount := got["geometry"].(map[string]any)["camera_amount"]; amount != 4 {
 		t.Errorf("camera_amount = %v, want 4", amount)
 	}
 
-	if strings.Contains(string(data), "display") {
-		t.Errorf("render should not include display settings:\n%s", data)
+	if _, ok := got["display"]; ok {
+		t.Errorf("rendered config should not include display settings: %v", got)
 	}
 }
 

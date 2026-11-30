@@ -81,8 +81,8 @@ There's no flag to name another binary: to use your own build, put it first on `
 (`~/.local/state/rcssl/vision-processor-gui`), with `img` there linking to its own folder in `-imgDir`, `cam<id>`. It gets the full path of its
 config file. A camera whose capture device another camera already uses isn't started until that's fixed.
 
-Settings ssl-vision-processor hot reloads (thresholds, tracking, color, debug) only rewrite the file. A change to any
-other setting (camera, geometry, network, stream) restarts it once edits stop for a second. The Camera Settings
+The file holds only `network.vision_ip` and `network.vision_port`; a change to either restarts it once edits stop
+for a second. No other setting reaches it until the host pushes config over the network. The Camera Settings
 page shows its state and output and has a Restart button. A crash is retried, waiting longer each time; a clean
 exit, such as a video file ending, is started again after a second.
 
@@ -92,8 +92,7 @@ For a bench test, from the repo root:
 PATH=$PWD/build:$PATH make run ARGS="-configFile config-camtest.vision.yml -runCameras"
 ```
 
-Stop any ssl-vision-processor already using the camera first. A restart recalibrates geometry unless the camera's
-calibration is locked. `make run` passes `-imgDir img`, so snapshots still land in the repo's `img/`.
+Stop any ssl-vision-processor already using the camera first. `make run` passes `-imgDir img`, so snapshots still land in the repo's `img/`.
 
 `make release-check` also runs the release binary with `-runCameras` and a stand-in ssl-vision-processor script.
 

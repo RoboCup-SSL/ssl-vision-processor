@@ -205,13 +205,14 @@ func withDevice(cfg config.Settings, key string, value any) config.Settings {
 	return out
 }
 
-func exposure(v float64) config.Settings {
-	return config.Settings{"camera": map[string]any{"exposure": v}}
+// visionPort is a bootstrap setting: changing it restarts the camera.
+func visionPort(v int) config.Settings {
+	return config.Settings{"network": map[string]any{"vision_port": v}}
 }
 
-func TestRestartsOnStartupSettingOnly(t *testing.T) {
+func TestRestartsOnBootstrapSettingOnly(t *testing.T) {
 	h := newHarness(t, Options{})
-	path := h.camera(0, "", exposure(1))
+	path := h.camera(0, "", visionPort(10006))
 
 	eventually(t, "first start", func() bool { return starts(path) == 1 && h.status(0).State == StateRunning })
 
@@ -219,17 +220,22 @@ func TestRestartsOnStartupSettingOnly(t *testing.T) {
 		t.Errorf("Output = %q, want the process's hello", out)
 	}
 
-	h.camera(0, "", config.Settings{"camera": map[string]any{"exposure": 1.0}, "thresholds": map[string]any{"score": 7}})
+	// Not in config.yml any more, startup-only or not.
+	h.camera(0, "", config.Settings{
+		"network":    map[string]any{"vision_port": 10006},
+		"camera":     map[string]any{"exposure": 2.0},
+		"thresholds": map[string]any{"score": 7},
+	})
 	time.Sleep(200 * time.Millisecond)
 
 	if n := starts(path); n != 1 {
-		t.Fatalf("a live setting restarted it: %d starts", n)
+		t.Fatalf("a non-bootstrap setting restarted it: %d starts", n)
 	}
 
-	h.camera(0, "", exposure(2))
+	h.camera(0, "", visionPort(10007))
 
-	if keys := h.status(0).PendingKeys; len(keys) != 1 || keys[0] != "camera.exposure" {
-		t.Errorf("PendingKeys = %v, want [camera.exposure]", keys)
+	if keys := h.status(0).PendingKeys; len(keys) != 1 || keys[0] != "network.vision_port" {
+		t.Errorf("PendingKeys = %v, want [network.vision_port]", keys)
 	}
 
 	eventually(t, "restart", func() bool { return starts(path) == 2 && h.status(0).State == StateRunning })
@@ -242,12 +248,12 @@ func TestRestartsOnStartupSettingOnly(t *testing.T) {
 
 func TestDebounceRestartsOnce(t *testing.T) {
 	h := newHarness(t, Options{Debounce: 150 * time.Millisecond})
-	path := h.camera(0, "", exposure(1))
+	path := h.camera(0, "", visionPort(10000))
 
 	eventually(t, "first start", func() bool { return h.status(0).State == StateRunning })
 
-	for v := 2; v < 8; v++ {
-		h.camera(0, "", exposure(float64(v)))
+	for v := 10001; v < 10007; v++ {
+		h.camera(0, "", visionPort(v))
 		time.Sleep(30 * time.Millisecond)
 	}
 
@@ -261,12 +267,12 @@ func TestDebounceRestartsOnce(t *testing.T) {
 
 func TestRevertedChangeCancelsRestart(t *testing.T) {
 	h := newHarness(t, Options{Debounce: 150 * time.Millisecond})
-	path := h.camera(0, "", exposure(1))
+	path := h.camera(0, "", visionPort(10006))
 
 	eventually(t, "first start", func() bool { return h.status(0).State == StateRunning })
 
-	h.camera(0, "", exposure(2))
-	h.camera(0, "", exposure(1))
+	h.camera(0, "", visionPort(10007))
+	h.camera(0, "", visionPort(10006))
 	time.Sleep(300 * time.Millisecond)
 
 	if n := starts(path); n != 1 {
@@ -307,7 +313,7 @@ func TestCrashLoopBacksOff(t *testing.T) {
 	}
 
 	// Fixed, it runs, and a run that ends cleanly isn't a crash.
-	h.camera(0, "", exposure(1))
+	h.camera(0, "", visionPort(10006))
 	eventually(t, "running", func() bool { return h.status(0).State == StateRunning && starts(path) > 3 })
 }
 
@@ -411,56 +417,21 @@ func TestStopsAllOnCancel(t *testing.T) {
 	}
 }
 
-func TestFieldChangeRecalibrates(t *testing.T) {
-	var (
-		mu        sync.Mutex
-		calls     []int
-		runningAt []int
-	)
-
-	var h *harness
-
-	h = newHarness(t, Options{Recalibrate: func(id int) {
-		mu.Lock()
-		defer mu.Unlock()
-
-		calls = append(calls, id)
-		// The old process must be gone, so it can't resend its calibration.
-		if pid := h.status(id).PID; pid != 0 && syscall.Kill(pid, 0) == nil {
-			runningAt = append(runningAt, pid)
-		}
-	}})
+// The field reaches ssl-vision-processor over the network, not config.yml, so
+// changing it doesn't restart anything.
+func TestFieldChangeDoesNotRestart(t *testing.T) {
+	h := newHarness(t, Options{Debounce: 50 * time.Millisecond})
 	h.doc.Field.FieldLength = 9000
-	path := h.camera(0, "", exposure(1))
+	path := h.camera(0, "", nil)
 
 	eventually(t, "first start", func() bool { return h.status(0).State == StateRunning })
 
 	h.doc.Field.FieldLength = 2160
 	h.sup.Sync(h.doc)
-
-	if keys := h.status(0).PendingKeys; len(keys) != 1 || keys[0] != FieldKey {
-		t.Errorf("PendingKeys = %v, want [%s]", keys, FieldKey)
-	}
-
-	eventually(t, "restart", func() bool { return starts(path) == 2 && h.status(0).State == StateRunning })
-
-	// Nothing else changed: no further restarts or recalibrations.
-	h.sup.Sync(h.doc)
 	time.Sleep(200 * time.Millisecond)
 
-	mu.Lock()
-	defer mu.Unlock()
-
-	if len(calls) != 1 || calls[0] != 0 {
-		t.Errorf("Recalibrate calls = %v, want [0]", calls)
-	}
-
-	if len(runningAt) != 0 {
-		t.Errorf("Recalibrate ran while pid %v was still alive", runningAt)
-	}
-
-	if n := starts(path); n != 2 {
-		t.Errorf("%d starts, want 2", n)
+	if n := starts(path); n != 1 {
+		t.Errorf("%d starts, want 1", n)
 	}
 }
 
