@@ -19,8 +19,6 @@
 #include <string>
 #include <memory>
 #include <yaml-cpp/node/node.h>
-#include "rtpstreamer.h"
-#include "snapshotwriter.h"
 #include "udpsocket.h"
 #include "Perspective.h"
 #include "opencl.h"
@@ -60,7 +58,6 @@ public:
 	std::shared_ptr<VisionSocket> socket;
 	std::shared_ptr<Perspective> perspective;
 	std::shared_ptr<OpenCL> openCl;
-	std::shared_ptr<SnapshotWriter> snapshotWriter;
 
 	cl::Kernel raw2quadKernel;
 	cl::Kernel resampling;

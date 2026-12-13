@@ -57,7 +57,7 @@ int main(int argc, char* argv[]) {
 	Resources r(argc > 1 ? argv[1] : "config.yml");
 
 	std::shared_ptr<RawImage> img = camera->readImage();
-	r.perspective->geometryCheck(img->width, img->height, r.gcSocket->maxBotHeight, r.resamplingFactor);
+	r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, r.resamplingFactor);
 	std::shared_ptr<CLImage> channels[4];
 	r.raw2quad(*img, channels);
 

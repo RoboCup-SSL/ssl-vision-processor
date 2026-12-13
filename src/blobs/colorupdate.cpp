@@ -18,7 +18,7 @@ static float sqPointLineSegmentDistance(const SSL_FieldLineSegment& line, const 
 }
 
 static bool ballAtLine(const Resources& r, const BallHypothesis& ball) {
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({ball.pos.x(), ball.pos.y(), (float)r.gcSocket->maxBotHeight});
+	const Eigen::Vector2f imgPos = r.perspective->model.field2image({ball.pos.x(), ball.pos.y(), REPROJECTION_HEIGHT});
 	const Eigen::Vector2f ballPos = r.perspective->model.image2field(imgPos, r.perspective->field.ball_radius()).head<2>();
 
 	const float maxLineDistance = (float)r.perspective->field.line_thickness()/2 + config.thresholds().geometry_tolerance();

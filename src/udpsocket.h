@@ -124,8 +124,6 @@ public:
 	/** Bot heights functions as database of known team names -> bot height mappings. */
 	GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights);
 
-	/** Highest bot height in botHeights. */
-	double maxBotHeight;
 	/** Mean bot height in botHeights, used for teams not present in botHeights. */
 	double defaultBotHeight;
 	/** Current yellow bot height according to the game controller team name. */

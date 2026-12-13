@@ -40,7 +40,7 @@ typedef struct Blob {
 } Blob;
 
 static inline Eigen::Vector2f field2flat(const Resources& r, const Eigen::Vector3f& field) {
-	return r.perspective->field2flat(r.perspective->model.image2field(r.perspective->model.field2image(field), (float)r.gcSocket->maxBotHeight).head<2>());
+	return r.perspective->field2flat(r.perspective->model.image2field(r.perspective->model.field2image(field), REPROJECTION_HEIGHT).head<2>());
 }
 
 static void scoreBlob(const Resources& r, const CLImageMap<float>& circMap, const CLImageMap<float>& scoreMap, const Blob& blob, float& blobScoreSum, int& blobAmount, Eigen::Vector2f& offsetSum, double& errorSum, double& errorSqSum) {
@@ -143,7 +143,7 @@ int main(int argc, char* argv[]) {
 		imageTime += getRealTime() - startTime;
 		startTime = getRealTime();
 
-		r.perspective->geometryCheck(img->width, img->height, r.gcSocket->maxBotHeight, r.resamplingFactor);
+		r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, r.resamplingFactor);
 
 		std::shared_ptr<CLImage> channels[4];
 		r.raw2quad(*img, channels);

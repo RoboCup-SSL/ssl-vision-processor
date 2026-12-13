@@ -69,7 +69,7 @@ void BallHypothesis::recalcPostColorCalib(const Resources& r) {
 }
 
 void BallHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection) {
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), (float)r.gcSocket->maxBotHeight});
+	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
 	const Eigen::Vector3f ballPos = r.perspective->model.image2field(imgPos, r.perspective->field.ball_radius());
 	SSL_DetectionBall* ball = detection->add_balls();
 	ball->set_confidence(score);
@@ -141,7 +141,7 @@ bool BotHypothesis::isClipping(const Resources& r, const BallHypothesis& ball) c
 
 void BotHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection) {
 	bool yellow = botId < 16;
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), (float)r.gcSocket->maxBotHeight});
+	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
 	const Eigen::Vector3f botPos = r.perspective->model.image2field(imgPos, (float)(yellow ? r.gcSocket->yellowBotHeight : r.gcSocket->blueBotHeight));
 	SSL_DetectionRobot* bot = yellow ? detection->add_robots_yellow() : detection->add_robots_blue();
 	bot->set_confidence(score);

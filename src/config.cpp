@@ -1,5 +1,6 @@
 #include "config.h"
 #include "driver/cameradriver.h"
+#include "rtpstreamer.h"
 #include <yaml-cpp/yaml.h>
 
 
@@ -120,7 +121,6 @@ void apply_received_config(Resources& r) {
     apply_color_update();
     //TODO network
     rtpStreamer.updateConfig(received.stream());
-    //TODO wait for geometry
 }
 
 Eigen::Vector3i liveOrange;

@@ -318,11 +318,8 @@ void VisionSocket::timeSynchronization(const SSL_DetectionFrame& detection) {
 }
 
 
-GCSocket::GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights): UDPSocket(ip, port), maxBotHeight(0), defaultBotHeight(0), botHeights(botHeights) {
+GCSocket::GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights): UDPSocket(ip, port), defaultBotHeight(0), botHeights(botHeights) {
 	for (const auto& entry : botHeights) {
-		if(entry.second > maxBotHeight)
-			maxBotHeight = entry.second;
-
 		defaultBotHeight += entry.second;
 	}
 	defaultBotHeight /= botHeights.size();

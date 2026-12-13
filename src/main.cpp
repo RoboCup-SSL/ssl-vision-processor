@@ -97,7 +97,7 @@ void generateRadiusSearchTrackedBotHypotheses(const Resources& r, std::list<std:
 				continue;
 
 			auto timeDelta = (float)(currentTimestamp - tracked.timestamp);
-			Eigen::Vector2f reprojectedPosition = r.perspective->model.image2field(r.perspective->model.field2image({tracked.x, tracked.y, tracked.z}), r.gcSocket->maxBotHeight).head<2>();
+			Eigen::Vector2f reprojectedPosition = r.perspective->model.image2field(r.perspective->model.field2image({tracked.x, tracked.y, tracked.z}), REPROJECTION_HEIGHT).head<2>();
 			Eigen::Vector3f trackedPosition = Eigen::Vector3f(reprojectedPosition.x(), reprojectedPosition.y(), tracked.w) + Eigen::Vector3f(tracked.vx, tracked.vy, tracked.vw) * timeDelta;
 			Eigen::Rotation2Df rotation(trackedPosition.z());
 
@@ -178,7 +178,7 @@ static inline bool closerThanCamEdgeDistance(const Resources& r, const Eigen::Ve
 	const float halfFieldLength = field.field_length()/2.0f + goalBoundaryWidth(field);
 	const float halfFieldWidth = field.field_width()/2.0f + field.boundary_width();
 
-	Eigen::Vector2f borderPos = r.perspective->model.image2field(border, (float)r.gcSocket->maxBotHeight).head<2>();
+	Eigen::Vector2f borderPos = r.perspective->model.image2field(border, REPROJECTION_HEIGHT).head<2>();
 
 	// Don't filter if border is outside field -> cannot be a partial robot
 	bool borderInsideField = borderPos.x() >= -halfFieldLength && borderPos.x() <= halfFieldLength && borderPos.y() >= -halfFieldWidth && borderPos.y() <= halfFieldWidth;
@@ -188,7 +188,7 @@ static inline bool closerThanCamEdgeDistance(const Resources& r, const Eigen::Ve
 void filterBallsAtCamEdge(const Resources& r, std::list<std::unique_ptr<BallHypothesis>>& balls) {
 	for(auto it = balls.cbegin(); it != balls.cend(); ) {
 		const Eigen::Vector2f& pos = (*it)->pos;
-		const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), (float)r.gcSocket->maxBotHeight});
+		const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
 
 		if(
 				closerThanCamEdgeDistance(r, pos, Eigen::Vector2f(0.0f, imgPos.y())) ||
@@ -268,7 +268,6 @@ int main(int argc, char* argv[]) {
 
 	uint32_t frameId = 0;
 	double lastConfigSendTime = 0.0;
-	double lastDebugSaveTime = 0.0;
 	CLArray matchArray(sizeof(CLMatch) * MAX_BLOBS);
 	CLArray counter(sizeof(cl_int)*3);
 
@@ -286,7 +285,7 @@ int main(int argc, char* argv[]) {
 		double realStartTime = getRealTime(); // Just for realtime performance measurements
 
 		r.socket->geometryCheck();
-		r.perspective->geometryCheck(img->width, img->height, r.gcSocket->maxBotHeight, r.resamplingFactor);
+		r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, r.resamplingFactor);
 		std::shared_ptr<CLImage> channels[4];
 		r.raw2quad(*img, channels);
 
@@ -404,33 +403,11 @@ int main(int argc, char* argv[]) {
 					r.streamImage(*blobCenter);
 					break;
 			}
-
-			if(r.debugStreamIntervalMs > 0 && (realStartTime - lastDebugSaveTime) * 1000.0 >= r.debugStreamIntervalMs) {
-				const std::string prefix = "img/" + std::to_string(config.camera_id()) + ".";
-				r.snapshotWriter->offer(r.quad2rgba(channels), prefix + "raw.jpg");
-				r.snapshotWriter->offer(flat, prefix + "flat.jpg");
-				r.snapshotWriter->offer(gradDot, prefix + "gradient.jpg");
-				r.snapshotWriter->offer(blobCenter, prefix + "blob.jpg");
-				lastDebugSaveTime = realStartTime;
-			}
 		} else if(r.socket->getGeometryVersion()) {
 			std::shared_ptr<CLImage> rgba = r.quad2rgba(channels);
 			geometryCalibration(r, *rgba);
-
-			if(r.debugStreamIntervalMs > 0 && (realStartTime - lastDebugSaveTime) * 1000.0 >= r.debugStreamIntervalMs) {
-				r.snapshotWriter->offer(rgba, "img/" + std::to_string(config.camera_id()) + ".raw.jpg");
-				lastDebugSaveTime = realStartTime;
-			}
 		} else {
 			r.streamQuad(channels);
-
-			bool periodicSave = r.debugStreamIntervalMs > 0 && (realStartTime - lastDebugSaveTime) * 1000.0 >= r.debugStreamIntervalMs;
-			if(frameId == 100 || periodicSave) {  // Wait for automatic gain, exposure and white balance adjustments
-				r.snapshotWriter->offer(r.quad2rgba(channels), "img/" + std::to_string(config.camera_id()) + ".raw.jpg");
-				lastDebugSaveTime = realStartTime;
-				if(frameId == 100)
-					VP_LOG("Saved sample image");
-			}
 		}
 
 		/* Send config once per second. */

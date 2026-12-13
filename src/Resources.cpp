@@ -19,6 +19,8 @@
 
 #include "cl_kernels.h"
 #include "Resources.h"
+#include "rtpstreamer.h"
+#include "config.h"
 #include "driver/cameradriver.h"
 
 template<>
@@ -89,15 +91,10 @@ Resources::Resources(const std::string& configPath) : configPath(configPath) {
 
 	YAML::Node debug = getOptional(config["debug"]);
 	groundTruth = debug["ground_truth"].as<std::string>("gt.yml");
-	bool waitForGeometry = debug["wait_for_geometry"].as<bool>(false);
-
 	YAML::Node network = getOptional(config["network"]);
 	gcSocket = std::make_shared<GCSocket>(network["gc_ip"].as<std::string>("224.5.23.1"), network["gc_port"].as<int>(10003), YAML::LoadFile(config["bot_heights_file"].as<std::string>("robot-heights.yml")).as<std::map<std::string, double>>());
 	socket = std::make_shared<VisionSocket>(network["vision_ip"].as<std::string>("224.5.23.2"), network["vision_port"].as<int>(10006), gcSocket->defaultBotHeight);
 	perspective = std::make_shared<Perspective>(socket);
-
-	YAML::Node stream = getOptional(config["stream"]);
-	snapshotWriter = std::make_shared<SnapshotWriter>();
 
 	raw2quadKernel = openCl->compile(kernel_raw2quad_cl, camera->format().kernelOptions);
 	resampling = openCl->compile(kernel_resampling_cl, camera->format().kernelOptions);
@@ -109,11 +106,6 @@ Resources::Resources(const std::string& configPath) : configPath(configPath) {
 	quad2nv12 = openCl->compile(kernel_quad2nv12_cl, camera->format().kernelOptions);
 	rgba2nv12 = openCl->compile(kernel_rgba2nv12_cl);
 	f2nv12 = openCl->compile(kernel_f2nv12_cl);
-
-	while(waitForGeometry && !socket->getGeometryVersion()) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(1));
-		socket->geometryCheck();
-	}
 }
 
 void Resources::raw2quad(const RawImage& img, std::shared_ptr<CLImage>* channels) {
@@ -137,7 +129,7 @@ void Resources::rgba2blobCenter(const std::shared_ptr<CLImage>* channels, std::s
 	std::shared_ptr<CLImage> gradDotSat = openCl->acquire(&PixelFormat::F32, perspective->reprojectedFieldSize[0], perspective->reprojectedFieldSize[1], channels[0]->name);
 	blobCenter = openCl->acquire(&PixelFormat::F32, perspective->reprojectedFieldSize[0], perspective->reprojectedFieldSize[1], channels[0]->name);
 
-	cl::Event e1 = openCl->run(resampling, cl::EnqueueArgs(visibleFieldRange), channels[0]->image, channels[1]->image, channels[2]->image, channels[3]->image, flat->image, perspective->getCLCameraModel(), (float)gcSocket->maxBotHeight, perspective->fieldScale, perspective->visibleFieldExtent[0], perspective->visibleFieldExtent[2]);
+	cl::Event e1 = openCl->run(resampling, cl::EnqueueArgs(visibleFieldRange), channels[0]->image, channels[1]->image, channels[2]->image, channels[3]->image, flat->image, perspective->getCLCameraModel(), REPROJECTION_HEIGHT, perspective->fieldScale, perspective->visibleFieldExtent[0], perspective->visibleFieldExtent[2]);
 	cl::Event e2 = openCl->run(gradientDot, cl::EnqueueArgs(e1, visibleFieldRange), flat->image, gradDot->image, (int)ceilf(perspective->maxBlobRadius / perspective->fieldScale) / 3);
 	cl::Event e3 = openCl->run(satHorizontal, cl::EnqueueArgs(e2, cl::NDRange(perspective->reprojectedFieldSize[1])), gradDot->image, gradDotHor->image);
 	cl::Event e4 = openCl->run(satVertical, cl::EnqueueArgs(e3, cl::NDRange(perspective->reprojectedFieldSize[0])), gradDotHor->image, gradDotSat->image);

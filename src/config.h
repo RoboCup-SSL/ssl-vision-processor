@@ -2,6 +2,8 @@
 #include "vision/ssl_vp_config.pb.h"
 #include "Resources.h"
 
+#define REPROJECTION_HEIGHT 180.0f
+
 extern SSL_VPConfig config;
 
 // Live used colors duplicated as Eigen vectors for performance reasons, shall be modified through apply_color_update() only.
