@@ -16,20 +16,31 @@ cl::Kernel quad2nv12;
 cl::Kernel rgba2nv12;
 cl::Kernel f2nv12;
 
+static const char* currentKernelOptions = "INVALID";
+
+static void camera_dependent_kernel_check() {
+    if(currentKernelOptions == camera->format().kernelOptions)
+        return;
+
+    currentKernelOptions = camera->format().kernelOptions;
+    raw2quadKernel = openCl.compile(kernel_raw2quad_cl, currentKernelOptions);
+	resampling = openCl.compile(kernel_resampling_cl, currentKernelOptions);
+	quad2rgbaKernel = openCl.compile(kernel_quad2rgba_cl, currentKernelOptions);
+	quad2nv12 = openCl.compile(kernel_quad2nv12_cl, currentKernelOptions);
+}
+
 void gpu_processing_init() {
-    raw2quadKernel = openCl.compile(kernel_raw2quad_cl, camera->format().kernelOptions);
-	resampling = openCl.compile(kernel_resampling_cl, camera->format().kernelOptions);
+    camera_dependent_kernel_check();
 	gradientDot = openCl.compile(kernel_gradientDot_cl);
 	satHorizontal = openCl.compile(kernel_satHorizontal_cl);
 	satVertical = openCl.compile(kernel_satVertical_cl);
 	satBlobCenter = openCl.compile(kernel_satBlobCenter_cl);
-	quad2rgbaKernel = openCl.compile(kernel_quad2rgba_cl, camera->format().kernelOptions);
-	quad2nv12 = openCl.compile(kernel_quad2nv12_cl, camera->format().kernelOptions);
 	rgba2nv12 = openCl.compile(kernel_rgba2nv12_cl);
 	f2nv12 = openCl.compile(kernel_f2nv12_cl);
 }
 
 void raw2quad(const RawImage& img, std::shared_ptr<CLImage>* channels) {
+    camera_dependent_kernel_check();
 	for(int i = 0; i < 4; i++)
 		channels[i] = openCl.acquire(&PixelFormat::U8, img.width, img.height, img.name);
 
@@ -37,13 +48,15 @@ void raw2quad(const RawImage& img, std::shared_ptr<CLImage>* channels) {
 }
 
 std::shared_ptr<CLImage> quad2rgba(std::shared_ptr<CLImage>* channels)  {
+    camera_dependent_kernel_check();
 	std::shared_ptr<CLImage> rgba = openCl.acquire(&PixelFormat::RGBA8, channels[0]->width, channels[0]->height, channels[0]->name);
 	openCl.await(quad2rgbaKernel, cl::EnqueueArgs(cl::NDRange(channels[0]->width, channels[0]->height)), channels[0]->image, channels[1]->image, channels[2]->image, channels[3]->image, rgba->image);
 	return rgba;
 }
 
 void rgba2blobCenter(const std::shared_ptr<CLImage>* channels, std::shared_ptr<CLImage>& flat, std::shared_ptr<CLImage>& gradDot, std::shared_ptr<CLImage>& blobCenter) {
-	cl::NDRange visibleFieldRange(perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1]);
+    camera_dependent_kernel_check();
+    cl::NDRange visibleFieldRange(perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1]);
 	flat = openCl.acquire(&PixelFormat::RGBA8, perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1], channels[0]->name);
 	gradDot = openCl.acquire(&PixelFormat::F32, perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1], channels[0]->name);
 	std::shared_ptr<CLImage> gradDotHor = openCl.acquire(&PixelFormat::F32, perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1], channels[0]->name);
@@ -58,6 +71,7 @@ void rgba2blobCenter(const std::shared_ptr<CLImage>* channels, std::shared_ptr<C
 }
 
 void streamQuad(std::shared_ptr<CLImage>* channels) {
+    camera_dependent_kernel_check();
     std::shared_ptr<RawImage> nv12 = openCl.acquireNV12(channels[0]->width, channels[0]->height);
 	openCl.await(quad2nv12, cl::EnqueueArgs(cl::NDRange(channels[0]->width, channels[0]->height)), channels[0]->image, channels[1]->image, channels[2]->image, channels[3]->image, nv12->buffer);
 	rtpStreamer.sendFrame(nv12);

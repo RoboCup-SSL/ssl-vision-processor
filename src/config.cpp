@@ -124,8 +124,6 @@ void apply_received_config() {
     if(received.has_camera_id())
         config.set_camera_id(received.camera_id());
 
-    //TODO kernel recompilations
-    //TODO remove unused kernels
     //TODO CL memory management
     //TODO multiple instance differentiation
     //TODO dynamic vision port
