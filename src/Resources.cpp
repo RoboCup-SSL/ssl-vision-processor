@@ -79,16 +79,6 @@ Resources::Resources(const std::string& configPath) : configPath(configPath) {
 
 	applyTunables(config);
 
-	YAML::Node geometry = getOptional(config["geometry"]);
-	cameraAmount = geometry["camera_amount"].as<int>(1);
-	cameraHeight = geometry["camera_height"].as<double>(0.0);
-	lineCorners = geometry["line_corners"].as<std::vector<Eigen::Vector2f>>(std::vector<Eigen::Vector2f>());
-	geometryRefinement = geometry["refinement"].as<bool>(false);
-	fieldLineThreshold = geometry["field_line_threshold"].as<int>(5);
-	minLineSegmentLength = geometry["min_line_segment_length"].as<double>(10.0);
-	maxLineSegmentOffset = geometry["max_line_segment_offset"].as<double>(10.0);
-	maxLineSegmentAngle = geometry["max_line_segment_angle"].as<double>(3.0) * M_PI/180.0;
-
 	YAML::Node debug = getOptional(config["debug"]);
 	groundTruth = debug["ground_truth"].as<std::string>("gt.yml");
 	YAML::Node network = getOptional(config["network"]);

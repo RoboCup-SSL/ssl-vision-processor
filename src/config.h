@@ -6,6 +6,9 @@
 
 extern SSL_VPConfig config;
 
+// Line corners duplicated as Eigen vectors for performance reasons, shall be modified through apply_received_config() only.
+extern std::vector<Eigen::Vector2f> lineCorners;
+
 // Live used colors duplicated as Eigen vectors for performance reasons, shall be modified through apply_color_update() only.
 extern Eigen::Vector3i liveOrange;
 extern Eigen::Vector3i liveField;

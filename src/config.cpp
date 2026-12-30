@@ -6,6 +6,16 @@
 
 SSL_VPConfig config;
 
+std::vector<Eigen::Vector2f> lineCorners;
+
+Eigen::Vector3i liveOrange;
+Eigen::Vector3i liveField;
+Eigen::Vector3i liveYellow;
+Eigen::Vector3i liveBlue;
+Eigen::Vector3i liveGreen;
+Eigen::Vector3i livePink;
+Eigen::Vector3i liveFieldLineColor;
+
 
 static YAML::Node getOptional(const YAML::Node& node) {
 	return node.IsDefined() ? node : YAML::Node();
@@ -107,6 +117,46 @@ void init_config(const std::string& configPath) {
     apply_color_update();
 }
 
+static bool compareRepeatedFields(const google::protobuf::RepeatedPtrField<Vector2>& field1, const google::protobuf::RepeatedPtrField<Vector2>& field2) {
+    if (field1.size() != field2.size())
+        return false;
+
+    for (size_t i = 0; i < field1.size(); i++) {
+        if (field1[i].x() != field2[i].x() || field1[i].y() != field2[i].y())
+            return false;
+    }
+
+    return true;
+}
+
+static void update_geometry_config(Resources& r, const SSL_VPConfigGeometry* geom_config) {
+    bool resetGeometry = false;
+    if(geom_config->has_camera_amount() && geom_config->camera_amount() != config.geometry().camera_amount()) {
+        config.mutable_geometry()->set_camera_amount(geom_config->camera_amount());
+        resetGeometry = true;
+    }
+
+    if(geom_config->has_camera_height() && geom_config->camera_height() != config.geometry().camera_height()) {
+        config.mutable_geometry()->set_camera_height(geom_config->camera_height());
+        resetGeometry = true;
+    }
+
+    if(!geom_config->line_corners().empty() && compareRepeatedFields(geom_config->line_corners(), config.geometry().line_corners())) {
+        config.mutable_geometry()->mutable_line_corners()->CopyFrom(geom_config->line_corners());
+        resetGeometry = true;
+    }
+
+    if(geom_config->has_refinement() && geom_config->refinement() != config.geometry().refinement()) {
+        config.mutable_geometry()->set_refinement(geom_config->refinement());
+        resetGeometry = true;
+    }
+
+    if(!resetGeometry)
+        return;
+
+    r.perspective->geometryVersion = 0; // Recalibrate on change
+}
+
 void apply_received_config(Resources& r) {
     SSL_VPConfig received = r.socket->getReceivedConfig();
 
@@ -115,21 +165,13 @@ void apply_received_config(Resources& r) {
 
     //TODO robot heights
     update_camera_config(&received.camera());
-    //TODO geometry
+    update_geometry_config(r, &received.geometry());
     config.mutable_thresholds()->MergeFrom(received.thresholds());
     config.mutable_color()->MergeFrom(received.color());
     apply_color_update();
     //TODO network
     rtpStreamer.updateConfig(received.stream());
 }
-
-Eigen::Vector3i liveOrange;
-Eigen::Vector3i liveField;
-Eigen::Vector3i liveYellow;
-Eigen::Vector3i liveBlue;
-Eigen::Vector3i liveGreen;
-Eigen::Vector3i livePink;
-Eigen::Vector3i liveFieldLineColor;
 
 Color color_from_eigen(const Eigen::Vector3i& eigen) {
     Color color;

@@ -25,13 +25,15 @@
 #include <eigen3/unsupported/Eigen/LevenbergMarquardt>
 
 
+#define MIN_LINE_SEGMENT_LENGTH 10.0f
+
 float dist(const cv::Vec2f& v1, const cv::Vec2f& v2) {
 	cv::Vec2f d = v2-v1;
 	return sqrtf(d.dot(d));
 }
 
 void visibleFieldExtent(const Resources &r, const bool withBoundary, Eigen::Vector2f &min, Eigen::Vector2f &max) {
-	return visibleFieldExtentEstimation(config.camera_id(), r.cameraAmount, r.socket->getGeometry().field(), withBoundary, min, max);
+	return visibleFieldExtentEstimation(config.camera_id(), config.geometry().camera_amount(), r.socket->getGeometry().field(), withBoundary, min, max);
 }
 
 Eigen::Vector2f cv2eigen(const cv::Vec2f& v) {
@@ -397,7 +399,7 @@ struct PointGeometryFit : public Eigen::DenseFunctor<float> {
 };
 
 static bool cornerCalibration(const Resources& r, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const cv::Mat& thresholded, bool calibHeight, CameraModel& basicModel) {
-	std::vector<Eigen::Vector2f> edges = r.lineCorners;
+	std::vector<Eigen::Vector2f> edges = lineCorners;
 	std::sort(edges.begin(), edges.end(), [](const auto& l, const auto& r){ return r.y() > l.y() || (r.y() == l.y() && r.x() > l.x()); });
 	if(edges.size() != 4) {
 		WARN("Wrong line corner amount: " << edges.size() << "/4");
@@ -412,7 +414,7 @@ static bool cornerCalibration(const Resources& r, const std::vector<std::vector<
 			continue;
 
 		//Ensure first point is minmin point
-		if(r.lineCorners[0] != edges[0])
+		if(lineCorners[0] != edges[0])
 			continue;
 
 		CameraModel model = basicModel;
@@ -482,9 +484,9 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	diag.camera_id = config.camera_id();
 	diag.image_width = rgba.width;
 	diag.image_height = rgba.height;
-	diag.line_corners = r.lineCorners;
-	diag.camera_height = r.cameraHeight;
-	diag.refinement_enabled = r.geometryRefinement;
+	diag.line_corners = lineCorners;
+	diag.camera_height = config.geometry().camera_height();
+	diag.refinement_enabled = config.geometry().refinement();
 	diag.thresholded_image_path = prefix + "pixels.png";
 	diag.lines_image_path = prefix + "lines.png";
 	diag.corner_overlay_path = prefix + "pixels.corner.png";
@@ -517,7 +519,7 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 		cv::Vec4f line = linesMat(i, 0);
 		cv::Vec2f a = cv::Vec2f(line[0], line[1]);
 		cv::Vec2f b = cv::Vec2f(line[2], line[3]);
-		if(dist(a, b) >= r.minLineSegmentLength)
+		if(dist(a, b) >= MIN_LINE_SEGMENT_LENGTH)
 			lines.emplace_back(a, b);
 	}
 	diag.raw_line_segments = (int)lines.size();
@@ -555,8 +557,8 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	}
 	cv::imwrite(diag.lines_image_path, bgr);
 
-	const bool calibHeight = r.cameraHeight == 0.0;
-	CameraModel model({thresholded.cols, thresholded.rows}, config.camera_id(), r.cameraAmount, (float)r.cameraHeight, r.socket->getGeometry().field());
+	const bool calibHeight = config.geometry().camera_height() == 0.0;
+	CameraModel model({thresholded.cols, thresholded.rows}, config.camera_id(), config.geometry().camera_amount(), config.geometry().camera_height(), r.socket->getGeometry().field());
 	//drawModel(r, thresholded, linePixels, model);
 	//thresholded.save(".initial.png");
 
@@ -564,7 +566,7 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	drawModel(r, thresholded, linePixels, model);
 	cv::imwrite(diag.corner_overlay_path, thresholded);
 
-	if(r.geometryRefinement)
+	if(config.geometry().refinement())
 		directCalibrationRefinement(r, mergedPixels, linePixels, calibHeight, model);
 
 	model.updateDerived();
