@@ -14,6 +14,7 @@
      limitations under the License.
  */
 #include <csignal>
+#include "Perspective.h"
 #include "driver/cameradriver.h"
 #include "log.h"
 #include <opencv2/bgsegm.hpp>
@@ -23,7 +24,7 @@
 #include "proto/vision/ssl_vision_geometry.pb.h"
 #include "proto/vision/ssl_vision_wrapper.pb.h"
 #include "config.h"
-#include "Resources.h"
+#include "gpu_processing.h"
 #include "calib/GeomModel.h"
 #include "pattern.h"
 #include "cl_kernels.h"
@@ -51,7 +52,7 @@ struct __attribute__ ((packed)) CLMatch {
 	auto operator<=>(const CLMatch&) const = default;
 };
 
-void generateAngleSortedBotHypotheses(const Resources& r, std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, KDTree& blobs) {
+void generateAngleSortedBotHypotheses(std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, KDTree& blobs) {
 	std::vector<Match*> botBlobs;
 	for(int i = 0; i < blobs.getSize(); i++) {
 		Match& blob = matches[i];
@@ -60,7 +61,7 @@ void generateAngleSortedBotHypotheses(const Resources& r, std::list<std::unique_
 		std::unique_ptr<BotHypothesis> bestBot = nullptr;
 
 		botBlobs.clear();
-		blobs.rangeSearch(botBlobs, blob.pos, r.perspective->field.max_robot_radius());
+		blobs.rangeSearch(botBlobs, blob.pos, perspective.field.max_robot_radius());
 		if(botBlobs.size() < 4)
 			continue;
 
@@ -75,7 +76,7 @@ void generateAngleSortedBotHypotheses(const Resources& r, std::list<std::unique_
 			for(int b = a+1; b < a+size-2; b++) {
 				for(int c = b+1; c < a+size-1; c++) {
 					for(int d = c+1; d < a+size; d++) {
-						std::unique_ptr<BotHypothesis> bot = std::make_unique<DetectionBotHypothesis>(r, &blob, botBlobs[a], botBlobs[b%size], botBlobs[c%size], botBlobs[d%size]);
+						std::unique_ptr<BotHypothesis> bot = std::make_unique<DetectionBotHypothesis>(&blob, botBlobs[a], botBlobs[b%size], botBlobs[c%size], botBlobs[d%size]);
 						if(bot->score > bestBotScore) {
 							bestBotScore = bot->score;
 							bestBot = std::move(bot);
@@ -89,15 +90,15 @@ void generateAngleSortedBotHypotheses(const Resources& r, std::list<std::unique_
 	}
 }
 
-void generateRadiusSearchTrackedBotHypotheses(const Resources& r, std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, KDTree& blobs, const double currentTimestamp) {
+void generateRadiusSearchTrackedBotHypotheses(std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, KDTree& blobs, const double currentTimestamp) {
 	std::vector<Match*> botBlobs[5];
-	for (const auto& camTracked : r.socket->getTrackedObjects()) {
+	for (const auto& camTracked : visionSocket.getTrackedObjects()) {
 		for (const auto& tracked : camTracked.second) {
 			if(tracked.id == -1)
 				continue;
 
 			auto timeDelta = (float)(currentTimestamp - tracked.timestamp);
-			Eigen::Vector2f reprojectedPosition = r.perspective->model.image2field(r.perspective->model.field2image({tracked.x, tracked.y, tracked.z}), REPROJECTION_HEIGHT).head<2>();
+			Eigen::Vector2f reprojectedPosition = perspective.model.image2field(perspective.model.field2image({tracked.x, tracked.y, tracked.z}), REPROJECTION_HEIGHT).head<2>();
 			Eigen::Vector3f trackedPosition = Eigen::Vector3f(reprojectedPosition.x(), reprojectedPosition.y(), tracked.w) + Eigen::Vector3f(tracked.vx, tracked.vy, tracked.vw) * timeDelta;
 			Eigen::Rotation2Df rotation(trackedPosition.z());
 
@@ -132,7 +133,7 @@ void generateRadiusSearchTrackedBotHypotheses(const Resources& r, std::list<std:
 								if (e != nullptr && (a == e || b == e || c == e || d == e))
 									continue;
 
-								std::unique_ptr<BotHypothesis> bot = std::make_unique<TrackedBotHypothesis>(r, tracked, trackedPosition, a, b, c, d, e);
+								std::unique_ptr<BotHypothesis> bot = std::make_unique<TrackedBotHypothesis>(tracked, trackedPosition, a, b, c, d, e);
 								if(bot->score > bestBotScore) {
 									bestBotScore = bot->score;
 									bestBot = std::move(bot);
@@ -173,28 +174,28 @@ void filterStddevScore(std::list<std::unique_ptr<T>>& bots, float threshold) {
 	}
 }
 
-static inline bool closerThanCamEdgeDistance(const Resources& r, const Eigen::Vector2f& pos, const Eigen::Vector2f& border) {
-	const SSL_GeometryFieldSize& field = r.perspective->field;
+static inline bool closerThanCamEdgeDistance(const Eigen::Vector2f& pos, const Eigen::Vector2f& border) {
+	const SSL_GeometryFieldSize& field = perspective.field;
 	const float halfFieldLength = field.field_length()/2.0f + goalBoundaryWidth(field);
 	const float halfFieldWidth = field.field_width()/2.0f + field.boundary_width();
 
-	Eigen::Vector2f borderPos = r.perspective->model.image2field(border, REPROJECTION_HEIGHT).head<2>();
+	Eigen::Vector2f borderPos = perspective.model.image2field(border, REPROJECTION_HEIGHT).head<2>();
 
 	// Don't filter if border is outside field -> cannot be a partial robot
 	bool borderInsideField = borderPos.x() >= -halfFieldLength && borderPos.x() <= halfFieldLength && borderPos.y() >= -halfFieldWidth && borderPos.y() <= halfFieldWidth;
 	return borderInsideField && (borderPos - pos).squaredNorm() < config.thresholds().min_cam_edge_distance()*config.thresholds().min_cam_edge_distance();
 }
 
-void filterBallsAtCamEdge(const Resources& r, std::list<std::unique_ptr<BallHypothesis>>& balls) {
+void filterBallsAtCamEdge(std::list<std::unique_ptr<BallHypothesis>>& balls) {
 	for(auto it = balls.cbegin(); it != balls.cend(); ) {
 		const Eigen::Vector2f& pos = (*it)->pos;
-		const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
+		const Eigen::Vector2f imgPos = perspective.model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
 
 		if(
-				closerThanCamEdgeDistance(r, pos, Eigen::Vector2f(0.0f, imgPos.y())) ||
-				closerThanCamEdgeDistance(r, pos, Eigen::Vector2f(r.perspective->model.size.x()-1, imgPos.y())) ||
-				closerThanCamEdgeDistance(r, pos, Eigen::Vector2f(imgPos.x(), 0.0f)) ||
-				closerThanCamEdgeDistance(r, pos, Eigen::Vector2f(imgPos.x(), r.perspective->model.size.y()-1))
+				closerThanCamEdgeDistance(pos, Eigen::Vector2f(0.0f, imgPos.y())) ||
+				closerThanCamEdgeDistance(pos, Eigen::Vector2f(perspective.model.size.x()-1, imgPos.y())) ||
+				closerThanCamEdgeDistance(pos, Eigen::Vector2f(imgPos.x(), 0.0f)) ||
+				closerThanCamEdgeDistance(pos, Eigen::Vector2f(imgPos.x(), perspective.model.size.y()-1))
 		) {
 			it = balls.erase(it);
 		} else {
@@ -203,13 +204,13 @@ void filterBallsAtCamEdge(const Resources& r, std::list<std::unique_ptr<BallHypo
 	}
 }
 
-void filterClippingBotBotHypotheses(const Resources& r, std::list<std::unique_ptr<BotHypothesis>>& bots) {
+void filterClippingBotBotHypotheses(std::list<std::unique_ptr<BotHypothesis>>& bots) {
 	for (auto it1 = bots.cbegin(); it1 != bots.cend(); ) {
 		const auto& bot1 = *it1;
 		bool remove = false;
 		for (auto it2 = bots.cbegin(); it2 != bots.cend(); it2++) {
 			const auto& bot2 = *it1;
-			if (bot2->score > bot1->score && bot1->isClipping(r, *bot2)) {
+			if (bot2->score > bot1->score && bot1->isClipping(*bot2)) {
 				remove = true;
 				break;
 			}
@@ -222,7 +223,7 @@ void filterClippingBotBotHypotheses(const Resources& r, std::list<std::unique_pt
 
 		for (auto it2 = bots.cbegin(); it2 != bots.cend(); ) {
 			const auto& bot2 = *it2;
-			if (bot2->score <= bot1->score && bot1->isClipping(r, *bot2) && it1 != it2) {
+			if (bot2->score <= bot1->score && bot1->isClipping(*bot2) && it1 != it2) {
 				it2 = bots.erase(it2);
 			} else {
 				it2++;
@@ -233,12 +234,12 @@ void filterClippingBotBotHypotheses(const Resources& r, std::list<std::unique_pt
 	}
 }
 
-void generateNonclippingBallHypotheses(const Resources& r, const std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, std::list<std::unique_ptr<BallHypothesis>>& balls) {
+void generateNonclippingBallHypotheses(const std::list<std::unique_ptr<BotHypothesis>>& bots, std::vector<Match>& matches, std::list<std::unique_ptr<BallHypothesis>>& balls) {
 	for (const auto& match : matches) {
-		std::unique_ptr<BallHypothesis> ball = std::make_unique<BallHypothesis>(r, &match);
+		std::unique_ptr<BallHypothesis> ball = std::make_unique<BallHypothesis>(&match);
 		bool nextToBot = false;
 		for (const auto& bot : bots) {
-			if (bot->isClipping(r, *ball)) {
+			if (bot->isClipping(*ball)) {
 				nextToBot = true;
 				break;
 			}
@@ -261,10 +262,12 @@ void sig_stop(int sig_num) {
 
 int main(int argc, char* argv[]) {
 	init_config();
-	Resources r;
+	visionSocket.open(config.network().vision_ip(), 10006);
+	gcSocket.open(config.network().gc_ip(), config.network().gc_port());
 	init_camera();
 	update_camera_config(&config.camera());
-	cl::Kernel blobList = r.openCl->compile(kernel_blobList_cl);
+	gpu_processing_init();
+	cl::Kernel blobList = openCl.compile(kernel_blobList_cl);
 
 	uint32_t frameId = 0;
 	double lastConfigSendTime = 0.0;
@@ -275,7 +278,7 @@ int main(int argc, char* argv[]) {
 	signal(SIGINT, sig_stop);
 	while(noSigterm) {
 		frameId++;
-		apply_received_config(r);
+		apply_received_config();
 		std::shared_ptr<RawImage> img = camera->readImage();
 		if(img == nullptr)
 			break;
@@ -283,16 +286,16 @@ int main(int argc, char* argv[]) {
 		double startTime = camera->getTime();
 		double realStartTime = getRealTime(); // Just for realtime performance measurements
 
-		r.socket->geometryCheck();
-		r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, RESAMPLING_FACTOR);
+		visionSocket.geometryCheck();
+		perspective.geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, RESAMPLING_FACTOR);
 		std::shared_ptr<CLImage> channels[4];
-		r.raw2quad(*img, channels);
+		raw2quad(*img, channels);
 
-		if(r.perspective->geometryVersion) {
+		if(perspective.geometryVersion) {
 			std::shared_ptr<CLImage> flat;
 			std::shared_ptr<CLImage> gradDot;
 			std::shared_ptr<CLImage> blobCenter;
-			r.rgba2blobCenter(channels, flat, gradDot, blobCenter);
+			rgba2blobCenter(channels, flat, gradDot, blobCenter);
 
 			{
 				CLMap<int> counterMap = counter.write<int>();
@@ -300,7 +303,7 @@ int main(int argc, char* argv[]) {
 				counterMap[1] = 0;
 				counterMap[2] = 0;
 			}
-			r.openCl->await(blobList, cl::EnqueueArgs(cl::NDRange(r.perspective->reprojectedFieldSize[0], r.perspective->reprojectedFieldSize[1])), flat->image, blobCenter->image, matchArray.buffer, counter.buffer, config.thresholds().circularity(), (float)0.0f, (int)floorf(r.perspective->minBlobRadius / r.perspective->fieldScale), MAX_BLOBS);
+			openCl.await(blobList, cl::EnqueueArgs(cl::NDRange(perspective.reprojectedFieldSize[0], perspective.reprojectedFieldSize[1])), flat->image, blobCenter->image, matchArray.buffer, counter.buffer, config.thresholds().circularity(), (float)0.0f, (int)floorf(perspective.minBlobRadius / perspective.fieldScale), MAX_BLOBS);
 
 			std::vector<Match> matches; //Same lifetime as KDTree required
 			{
@@ -312,7 +315,7 @@ int main(int argc, char* argv[]) {
 				for(int i = 0; i < matchAmount; i++) {
 					CLMatch& match = matchMap[i];
 					matches.push_back({
-						.pos = r.perspective->flat2field({match.x, match.y}),
+						.pos = perspective.flat2field({match.x, match.y}),
 						.color = {match.color.r, match.color.g, match.color.b},
 						.center = {match.center.r, match.center.g, match.center.b},
 						.circ = match.circ,
@@ -332,21 +335,21 @@ int main(int argc, char* argv[]) {
 				for(unsigned int i = 1; i < matches.size(); i++)
 					blobs.insert(&matches[i]);
 
-				generateRadiusSearchTrackedBotHypotheses(r, botHypotheses, matches, blobs, startTime);
-				generateAngleSortedBotHypotheses(r, botHypotheses, matches, blobs);
+				generateRadiusSearchTrackedBotHypotheses(botHypotheses, matches, blobs, startTime);
+				generateAngleSortedBotHypotheses(botHypotheses, matches, blobs);
 				filterHypothesesScore(botHypotheses, config.thresholds().min_confidence());
-				filterClippingBotBotHypotheses(r, botHypotheses);
-				generateNonclippingBallHypotheses(r, botHypotheses, matches, ballHypotheses);
+				filterClippingBotBotHypotheses(botHypotheses);
+				generateNonclippingBallHypotheses(botHypotheses, matches, ballHypotheses);
 			}
 
-			updateColors(r, botHypotheses, ballHypotheses);
+			updateColors(botHypotheses, ballHypotheses);
 			for (auto& bot : botHypotheses)
-				bot->recalcPostColorCalib(r);
+				bot->recalcPostColorCalib();
 			for (auto& ball : ballHypotheses)
-				ball->recalcPostColorCalib(r);
+				ball->recalcPostColorCalib();
 
 			filterHypothesesScore(ballHypotheses, config.thresholds().min_confidence());
-			filterBallsAtCamEdge(r, ballHypotheses);
+			filterBallsAtCamEdge(ballHypotheses);
 			filterStddevScore(ballHypotheses, config.thresholds().score());
 
 			SSL_WrapperPacket wrapper;
@@ -359,11 +362,11 @@ int main(int argc, char* argv[]) {
 			detection->set_camera_id(config.camera_id());
 
 			for (const auto& bot : botHypotheses)
-				bot->addToDetectionFrame(r, detection);
+				bot->addToDetectionFrame(detection);
 			for (const auto& ball : ballHypotheses)
-				ball->addToDetectionFrame(r, detection);
+				ball->addToDetectionFrame(detection);
 
-			for (const float& offset : r.socket->getReceivedOffsets())
+			for (const float& offset : visionSocket.getReceivedOffsets())
 				detection->add_t_offsets(offset);
 
 			double processingTime = getRealTime() - realStartTime;
@@ -371,36 +374,36 @@ int main(int argc, char* argv[]) {
 #if BENCHMARK
 			detection->set_t_sent(startTime + processingTime);
 			VP_LOG("time " << processingTime * 1000.0 << " ms " << matches.size() << " blobs " << detection->balls().size() << " balls " << (detection->robots_yellow_size() + detection->robots_blue_size()) << " bots");
-			r.openCl->printRuntimes();
+			openCl.printRuntimes();
 #else
 			detection->set_t_sent(camera->getTime());
 #endif
-			r.socket->send(wrapper);
-			r.socket->updateTime();
-			r.openCl->clearEvents();
+			visionSocket.send(wrapper);
+			visionSocket.updateTime();
+			openCl.clearEvents();
 
 			if(processingTime > camera->expectedFrametime())
 				VP_LOG("frame time overrun: " << processingTime * 1000.0 << " ms " << matches.size() << " blobs " << detection->balls().size() << " balls " << (detection->robots_yellow_size() + detection->robots_blue_size()) << " bots");
 
 			switch(config.stream().type()) {
 				case RAW:
-					r.streamQuad(channels);
+					streamQuad(channels);
 					break;
 				case REPROJ_FALSE_COLOR:
-					r.streamImage(*flat);
+					streamImage(*flat);
 					break;
 				case REPROJ_GRADIENT_DOT:
-					r.streamImage(*gradDot);
+					streamImage(*gradDot);
 					break;
 				case REPROJ_BLOB_SCORE:
-					r.streamImage(*blobCenter);
+					streamImage(*blobCenter);
 					break;
 			}
-		} else if(r.socket->getGeometryVersion()) {
-			std::shared_ptr<CLImage> rgba = r.quad2rgba(channels);
-			geometryCalibration(r, *rgba);
+		} else if(visionSocket.getGeometryVersion()) {
+			std::shared_ptr<CLImage> rgba = quad2rgba(channels);
+			geometryCalibration(*rgba);
 		} else {
-			r.streamQuad(channels);
+			streamQuad(channels);
 		}
 
 		/* Send config once per second. */
@@ -408,7 +411,7 @@ int main(int argc, char* argv[]) {
 			SSL_WrapperPacket wrapper;
 			wrapper.set_source(SSL_SOURCE_VISION_PROCESSOR);
 			wrapper.mutable_config()->CopyFrom(config);
-			r.socket->send(wrapper);
+			visionSocket.send(wrapper);
 
 			lastConfigSendTime = realStartTime;
 		}

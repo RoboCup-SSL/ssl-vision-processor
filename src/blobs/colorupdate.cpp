@@ -1,4 +1,5 @@
 #include "colorupdate.h"
+#include "Perspective.h"
 #include "kmeans.h"
 #include "pattern.h"
 #include "config.h"
@@ -17,19 +18,19 @@ static float sqPointLineSegmentDistance(const SSL_FieldLineSegment& line, const 
 	return delta.dot(delta);
 }
 
-static bool ballAtLine(const Resources& r, const BallHypothesis& ball) {
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({ball.pos.x(), ball.pos.y(), REPROJECTION_HEIGHT});
-	const Eigen::Vector2f ballPos = r.perspective->model.image2field(imgPos, r.perspective->field.ball_radius()).head<2>();
+static bool ballAtLine(const BallHypothesis& ball) {
+	const Eigen::Vector2f imgPos = perspective.model.field2image({ball.pos.x(), ball.pos.y(), REPROJECTION_HEIGHT});
+	const Eigen::Vector2f ballPos = perspective.model.image2field(imgPos, perspective.field.ball_radius()).head<2>();
 
-	const float maxLineDistance = (float)r.perspective->field.line_thickness()/2 + config.thresholds().geometry_tolerance();
+	const float maxLineDistance = (float)perspective.field.line_thickness()/2 + config.thresholds().geometry_tolerance();
 	const float sqMaxLineDistance = maxLineDistance*maxLineDistance;
 
-	for(const auto& line : r.perspective->field.field_lines()) {
+	for(const auto& line : perspective.field.field_lines()) {
 		if(sqPointLineSegmentDistance(line, ballPos) <= sqMaxLineDistance)
 			return true;
 	}
 
-	for(const auto& arc : r.perspective->field.field_arcs()) {
+	for(const auto& arc : perspective.field.field_arcs()) {
 		const Eigen::Vector2f pixel2center = ballPos - Eigen::Vector2f(arc.center().x(), arc.center().y());
 		float angle = atan2f(pixel2center.y(), pixel2center.x());
 		if(angle < 0)
@@ -42,12 +43,12 @@ static bool ballAtLine(const Resources& r, const BallHypothesis& ball) {
 	return false;
 }
 
-static void determineFieldLineBlobColor(Resources& r, const std::list<std::unique_ptr<BallHypothesis>>& ballHypotheses) {
+static void determineFieldLineBlobColor(const std::list<std::unique_ptr<BallHypothesis>>& ballHypotheses) {
 	Eigen::Vector3i colorSum(0, 0, 0);
 	int amount = 0;
 
 	for (const auto& ball : ballHypotheses) {
-		if(ballAtLine(r, *ball)) {
+		if(ballAtLine(*ball)) {
 			colorSum += ball->blob->color;
 			amount++;
 		}
@@ -67,7 +68,7 @@ static inline void updateColor(VPColor* field, const Eigen::Vector3i& color) {
 	field->mutable_live()->CopyFrom(color_from_eigen(newColor.cast<int>()));
 }
 
-void updateColors(Resources& r, const std::list<std::unique_ptr<BotHypothesis>>& bestBotModels, const std::list<std::unique_ptr<BallHypothesis>>& ballCandidates) {
+void updateColors(const std::list<std::unique_ptr<BotHypothesis>>& bestBotModels, const std::list<std::unique_ptr<BallHypothesis>>& ballCandidates) {
 	std::vector<Eigen::Vector3i> centerBlobs;
 	Eigen::Vector3i pink(0, 0, 0);
 	int pinkN = 0;
@@ -118,6 +119,6 @@ void updateColors(Resources& r, const std::list<std::unique_ptr<BotHypothesis>>&
 		updateColor(config.mutable_color()->mutable_field(), field);
 	}
 
-	determineFieldLineBlobColor(r, ballCandidates);
+	determineFieldLineBlobColor(ballCandidates);
 	apply_color_update();
 }

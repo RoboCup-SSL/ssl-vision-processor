@@ -26,9 +26,12 @@
 #include <google/protobuf/util/message_differencer.h>
 #include <mutex>
 
-UDPSocket::UDPSocket(const std::string& ip, uint16_t port) {
-	//Adapted from https://gist.github.com/hostilefork/f7cae3dc33e7416f2dd25a402857b6c6
+VisionSocket visionSocket;
+GCSocket gcSocket;
 
+
+UDPSocket::UDPSocket() {
+	//Adapted from https://gist.github.com/hostilefork/f7cae3dc33e7416f2dd25a402857b6c6
 #ifdef _WIN32
 	WSADATA wsaData;
     if (WSAStartup(0x0101, &wsaData))
@@ -37,8 +40,6 @@ UDPSocket::UDPSocket(const std::string& ip, uint16_t port) {
         return;
     }
 #endif
-
-	open(ip, port);
 }
 
 UDPSocket::~UDPSocket() {
@@ -50,7 +51,11 @@ UDPSocket::~UDPSocket() {
 }
 
 void UDPSocket::open(const std::string& ip, uint16_t port) {
-	closing = false;
+	if(!closing) {
+		close();
+		closing = false;
+	}
+
 	socket_ = socket(AF_INET, SOCK_DGRAM, 0);
 	if (socket_ < 0)
 	{
@@ -96,6 +101,9 @@ void UDPSocket::open(const std::string& ip, uint16_t port) {
 }
 
 void UDPSocket::close() {
+	if(closing)
+		return;
+
 	closing = true;
 	shutdown(socket_, SHUT_RD);
 	::close(socket_);
@@ -327,7 +335,7 @@ void VisionSocket::timeSynchronization(const SSL_DetectionFrame& detection) {
 }
 
 
-GCSocket::GCSocket(const std::string &ip, uint16_t port): UDPSocket(ip, port) {}
+GCSocket::GCSocket(): UDPSocket() {}
 
 void GCSocket::parse(char *data, int length) {
 	Referee referee;

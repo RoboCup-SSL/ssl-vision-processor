@@ -1,6 +1,6 @@
 #pragma once
+#include <eigen3/Eigen/Core>
 #include "vision/ssl_vp_config.pb.h"
-#include "Resources.h"
 
 #define REPROJECTION_HEIGHT 180.0f
 #define DEFAULT_BOT_HEIGHT 150.0f
@@ -25,7 +25,7 @@ extern float yellowBotHeight;
 extern float blueBotHeight;
 
 void init_config();
-void apply_received_config(Resources& r);
+void apply_received_config();
 
 Color color_from_eigen(const Eigen::Vector3i& eigen);
 Eigen::Vector3i eigen_from_color(const Color& color);

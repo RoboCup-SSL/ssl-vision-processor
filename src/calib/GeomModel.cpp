@@ -21,6 +21,7 @@
 #include "proto/vision/ssl_vision_wrapper.pb.h"
 #include "log.h"
 #include "config.h"
+#include "udpsocket.h"
 
 #include <eigen3/unsupported/Eigen/LevenbergMarquardt>
 
@@ -32,8 +33,8 @@ float dist(const cv::Vec2f& v1, const cv::Vec2f& v2) {
 	return sqrtf(d.dot(d));
 }
 
-void visibleFieldExtent(const Resources &r, const bool withBoundary, Eigen::Vector2f &min, Eigen::Vector2f &max) {
-	return visibleFieldExtentEstimation(config.camera_id(), config.geometry().camera_amount(), r.socket->getGeometry().field(), withBoundary, min, max);
+void visibleFieldExtent(const bool withBoundary, Eigen::Vector2f &min, Eigen::Vector2f &max) {
+	return visibleFieldExtentEstimation(config.camera_id(), config.geometry().camera_amount(), visionSocket.getGeometry().field(), withBoundary, min, max);
 }
 
 Eigen::Vector2f cv2eigen(const cv::Vec2f& v) {
@@ -46,8 +47,8 @@ typedef struct LineArc {
 	float a1, a2;
 } LineArc;
 
-static void fieldToLines(const Resources& r, std::vector<std::pair<Eigen::Vector2f, Eigen::Vector2f>>& lines, std::vector<LineArc>& arcs) {
-	const SSL_GeometryFieldSize& field = r.socket->getGeometry().field();
+static void fieldToLines(std::vector<std::pair<Eigen::Vector2f, Eigen::Vector2f>>& lines, std::vector<LineArc>& arcs) {
+	const SSL_GeometryFieldSize& field = visionSocket.getGeometry().field();
 
 	for(const SSL_FieldLineSegment& line : field.field_lines())
 		lines.emplace_back(Eigen::Vector2f(line.p1().x(), line.p1().y()), Eigen::Vector2f(line.p2().x(), line.p2().y()));
@@ -81,8 +82,8 @@ struct DirectGeometryFit : public Eigen::DenseFunctor<float> {
 	std::vector<LineArc> arcs;
 	std::vector<Eigen::Vector2f> modelPoints;
 
-	explicit DirectGeometryFit(const Resources& r, const std::vector<Eigen::Vector2f>& linePixels, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const CameraModel& model, const bool calibHeight): linePixels(linePixels), mergedPixels(mergedPixels), reference(model), calibHeight(calibHeight) {
-		fieldToLines(r, lines, arcs);
+	explicit DirectGeometryFit(const std::vector<Eigen::Vector2f>& linePixels, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const CameraModel& model, const bool calibHeight): linePixels(linePixels), mergedPixels(mergedPixels), reference(model), calibHeight(calibHeight) {
+		fieldToLines(lines, arcs);
 
 		float stepSize = 100.f;
 		for(const std::pair<Eigen::Vector2f, Eigen::Vector2f>& line : lines) {
@@ -101,7 +102,7 @@ struct DirectGeometryFit : public Eigen::DenseFunctor<float> {
 
 		Eigen::Vector2f extentMin;
 		Eigen::Vector2f extentMax;
-		visibleFieldExtent(r, true, extentMin, extentMax);
+		visibleFieldExtent(true, extentMin, extentMax);
 		modelPoints.erase(std::remove_if(modelPoints.begin(), modelPoints.end(), [&](const auto& item) {
 			return item.x() < extentMin.x() || item.x() > extentMax.x() || item.y() < extentMin.y() || item.y() > extentMax.y();
 		}), modelPoints.end());
@@ -172,13 +173,13 @@ std::vector<Eigen::Vector2f> getLinePixels(const cv::Mat& thresholded) {
 	return linePixels;
 }
 
-int modelError(const Resources& r, const CameraModel& model, const std::vector<Eigen::Vector2f>& linePixels) {
-	const SSL_GeometryFieldSize& field = r.socket->getGeometry().field();
+int modelError(const CameraModel& model, const std::vector<Eigen::Vector2f>& linePixels) {
+	const SSL_GeometryFieldSize& field = visionSocket.getGeometry().field();
 	const float halfLineWidth = (float)field.line_thickness() / 2.0f;
 
 	std::vector<std::pair<Eigen::Vector2f, Eigen::Vector2f>> lines;
 	std::vector<LineArc> arcs;
-	fieldToLines(r, lines, arcs);
+	fieldToLines(lines, arcs);
 
 	int error = 0.0;
 	for(const Eigen::Vector2f& linePixel : linePixels) {
@@ -188,14 +189,14 @@ int modelError(const Resources& r, const CameraModel& model, const std::vector<E
 	return error;
 }
 
-static float modelError(const Resources& r, const CameraModel& model, const cv::Mat& thresholded) {
+static float modelError(const CameraModel& model, const cv::Mat& thresholded) {
 	std::vector<std::pair<Eigen::Vector2f, Eigen::Vector2f>> lines;
 	std::vector<LineArc> arcs;
-	fieldToLines(r, lines, arcs);
+	fieldToLines(lines, arcs);
 
 	int hit = 0;
 	int miss = 0;
-	const float halfLineWidth = (float)r.socket->getGeometry().field().line_thickness() / 2.0f;
+	const float halfLineWidth = (float)visionSocket.getGeometry().field().line_thickness() / 2.0f;
 	for(int y = 0; y < thresholded.rows; y++) {
 		for(int x = 0; x < thresholded.cols; x++) {
 			if(pointAtLine(model, lines, arcs, halfLineWidth, {x, y})) {
@@ -210,12 +211,12 @@ static float modelError(const Resources& r, const CameraModel& model, const cv::
 	return (float)miss / (float)(hit+miss);
 }
 
-static void drawModel(const Resources& r, cv::Mat& thresholded, const std::vector<Eigen::Vector2f>& linePixels, const CameraModel& model) {
+static void drawModel(cv::Mat& thresholded, const std::vector<Eigen::Vector2f>& linePixels, const CameraModel& model) {
 	std::vector<std::pair<Eigen::Vector2f, Eigen::Vector2f>> lines;
 	std::vector<LineArc> arcs;
-	fieldToLines(r, lines, arcs);
+	fieldToLines(lines, arcs);
 
-	const float halfLineWidth = (float)r.socket->getGeometry().field().line_thickness() / 2.0f;
+	const float halfLineWidth = (float)visionSocket.getGeometry().field().line_thickness() / 2.0f;
 	for(int y = 0; y < thresholded.rows; y++) {
 		for(int x = 0; x < thresholded.cols; x++) {
 			thresholded.at<uint8_t>(y, x) = pointAtLine(model, lines, arcs, halfLineWidth, {(float)x, (float)y}) ? 170 : 0;
@@ -312,8 +313,8 @@ bool isClockwiseConvexQuadrilateral(const std::vector<Eigen::Vector2f>& vertexli
 	return clockwise < 0;
 }
 
-static void directCalibrationRefinement(const Resources& r, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const std::vector<Eigen::Vector2f>& linePixels, bool calibHeight, CameraModel& model) {
-	DirectGeometryFit functor(r, linePixels, mergedPixels, model, calibHeight);
+static void directCalibrationRefinement(const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const std::vector<Eigen::Vector2f>& linePixels, bool calibHeight, CameraModel& model) {
+	DirectGeometryFit functor(linePixels, mergedPixels, model, calibHeight);
 	Eigen::NumericalDiff<DirectGeometryFit> numDiff(functor);
 	Eigen::LevenbergMarquardt<Eigen::NumericalDiff<DirectGeometryFit>> lm(numDiff);
 
@@ -362,10 +363,10 @@ struct PointGeometryFit : public Eigen::DenseFunctor<float> {
 
 	std::vector<Eigen::Vector2f> modelCorners;
 
-	explicit PointGeometryFit(const Resources& r, const std::vector<Eigen::Vector2f>& imageCorners, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const CameraModel& model, const bool calibHeight, const bool calibDistortion): imageCorners(imageCorners), mergedPixels(mergedPixels), reference(model), calibHeight(calibHeight), calibDistortion(calibDistortion) {
+	explicit PointGeometryFit(const std::vector<Eigen::Vector2f>& imageCorners, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const CameraModel& model, const bool calibHeight, const bool calibDistortion): imageCorners(imageCorners), mergedPixels(mergedPixels), reference(model), calibHeight(calibHeight), calibDistortion(calibDistortion) {
 		Eigen::Vector2f extentMin;
 		Eigen::Vector2f extentMax;
-		visibleFieldExtent(r, false, extentMin, extentMax);
+		visibleFieldExtent(false, extentMin, extentMax);
 		modelCorners.push_back(extentMin);
 		modelCorners.emplace_back(extentMin.x(), extentMax.y());
 		modelCorners.push_back(extentMax);
@@ -398,7 +399,7 @@ struct PointGeometryFit : public Eigen::DenseFunctor<float> {
 	}
 };
 
-static bool cornerCalibration(const Resources& r, const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const cv::Mat& thresholded, bool calibHeight, CameraModel& basicModel) {
+static bool cornerCalibration(const std::vector<std::vector<Eigen::Vector2f>>& mergedPixels, const cv::Mat& thresholded, bool calibHeight, CameraModel& basicModel) {
 	std::vector<Eigen::Vector2f> edges = lineCorners;
 	std::sort(edges.begin(), edges.end(), [](const auto& l, const auto& r){ return r.y() > l.y() || (r.y() == l.y() && r.x() > l.x()); });
 	if(edges.size() != 4) {
@@ -422,7 +423,7 @@ static bool cornerCalibration(const Resources& r, const std::vector<std::vector<
 		for(int i = 0; i < 10; i++) {
 			calibrateDistortion(mergedPixels, model);
 
-			PointGeometryFit functor(r, edges, mergedPixels, model, calibHeight, false); //calibDistortion
+			PointGeometryFit functor(edges, mergedPixels, model, calibHeight, false); //calibDistortion
 			Eigen::NumericalDiff<PointGeometryFit> numDiff(functor);
 			Eigen::LevenbergMarquardt<Eigen::NumericalDiff<PointGeometryFit>> lm(numDiff);
 
@@ -460,7 +461,7 @@ static bool cornerCalibration(const Resources& r, const std::vector<std::vector<
 			model.updateDerived();
 		}
 
-		float error = modelError(r, model, thresholded);
+		float error = modelError(model, thresholded);
 		if(error < minError) {
 			minError = error;
 			minModel = model;
@@ -477,7 +478,7 @@ static bool cornerCalibration(const Resources& r, const std::vector<std::vector<
 	return true;
 }
 
-void geometryCalibration(const Resources& r, const CLImage& rgba) {
+void geometryCalibration(const CLImage& rgba) {
 	const std::string prefix = "img/" + std::to_string(config.camera_id()) + ".";
 
 	CalibDiagnostic diag;
@@ -498,12 +499,12 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	cv::Mat gray;
 	cv::cvtColor(rgba.read<RGBA>().cv, gray, cv::COLOR_RGBA2GRAY);
 
-	const int halfLineWidth = halfLineWidthEstimation(r, gray);
+	const int halfLineWidth = halfLineWidthEstimation(gray);
 	diag.half_line_width = halfLineWidth;
 	VP_LOG("Half line width: " << halfLineWidth);
 
 	cv::Mat thresholded(gray.rows, gray.cols, CV_8UC1, 0.0);
-	thresholdImage(r, gray, halfLineWidth, thresholded);
+	thresholdImage(gray, halfLineWidth, thresholded);
 	cv::imwrite(diag.thresholded_image_path, thresholded);
 
 	const std::vector<Eigen::Vector2f> linePixels = getLinePixels(thresholded);
@@ -525,7 +526,7 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	diag.raw_line_segments = (int)lines.size();
 	VP_LOG("Line segments: " << lines.size());
 
-	const std::vector<CVLines> compoundLines = groupLineSegments(r, lines);
+	const std::vector<CVLines> compoundLines = groupLineSegments(lines);
 	const CVLines mergedLines = mergeLineSegments(compoundLines);
 	diag.merged_line_count = (int)mergedLines.size();
 	VP_LOG("Lines: " << mergedLines.size());
@@ -558,19 +559,19 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 	cv::imwrite(diag.lines_image_path, bgr);
 
 	const bool calibHeight = config.geometry().camera_height() == 0.0;
-	CameraModel model({thresholded.cols, thresholded.rows}, config.camera_id(), config.geometry().camera_amount(), config.geometry().camera_height(), r.socket->getGeometry().field());
+	CameraModel model({thresholded.cols, thresholded.rows}, config.camera_id(), config.geometry().camera_amount(), config.geometry().camera_height(), visionSocket.getGeometry().field());
 	//drawModel(r, thresholded, linePixels, model);
 	//thresholded.save(".initial.png");
 
-	cornerCalibration(r, mergedPixels, thresholded, calibHeight, model);
-	drawModel(r, thresholded, linePixels, model);
+	cornerCalibration(mergedPixels, thresholded, calibHeight, model);
+	drawModel(thresholded, linePixels, model);
 	cv::imwrite(diag.corner_overlay_path, thresholded);
 
 	if(config.geometry().refinement())
-		directCalibrationRefinement(r, mergedPixels, linePixels, calibHeight, model);
+		directCalibrationRefinement(mergedPixels, linePixels, calibHeight, model);
 
 	model.updateDerived();
-	int error = modelError(r, model, linePixels);
+	int error = modelError(model, linePixels);
 	VP_LOG("Best model: " << model << " error " << (error/(float)linePixels.size()));
 
 	diag.focal_length = model.focalLength;
@@ -583,12 +584,12 @@ void geometryCalibration(const Resources& r, const CLImage& rgba) {
 
 	SSL_WrapperPacket wrapper;
 	wrapper.set_source(SSL_SOURCE_VISION_PROCESSOR);
-	wrapper.mutable_geometry()->CopyFrom(r.socket->getGeometry());
+	wrapper.mutable_geometry()->CopyFrom(visionSocket.getGeometry());
 	wrapper.mutable_geometry()->clear_calib();
 	wrapper.mutable_geometry()->add_calib()->CopyFrom(model.getProto(config.camera_id()));
-	r.socket->send(wrapper);
+	visionSocket.send(wrapper);
 
-	drawModel(r, thresholded, linePixels, model);
+	drawModel(thresholded, linePixels, model);
 	cv::imwrite(diag.refined_overlay_path, thresholded);
 
 	diag.writeJson("img/" + rgba.name + ".calib.json");

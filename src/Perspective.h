@@ -16,7 +16,6 @@
 #pragma once
 
 #include "proto/vision/ssl_vision_geometry.pb.h"
-#include "udpsocket.h"
 #include "CameraModel.h"
 
 typedef struct __attribute__ ((packed)) {
@@ -31,7 +30,6 @@ typedef struct __attribute__ ((packed)) {
 
 class Perspective {
 public:
-	Perspective(std::shared_ptr<VisionSocket> socket): socket(std::move(socket)) {}
 	void geometryCheck(int width, int height, double maxBotHeight, float resamplingFactor);
 
 	Eigen::Vector2f flat2field(const Eigen::Vector2f& pos) const;
@@ -50,7 +48,6 @@ public:
 	float maxBlobRadius = 25.0f;
 
 	int geometryVersion = 0;
-
-private:
-	const std::shared_ptr<VisionSocket> socket;
 };
+
+extern Perspective perspective;

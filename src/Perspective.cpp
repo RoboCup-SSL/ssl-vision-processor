@@ -18,8 +18,12 @@
 #include "proto/vision/ssl_vision_wrapper.pb.h"
 #include "log.h"
 #include "config.h"
+#include "udpsocket.h"
 
 #include <cmath>
+
+Perspective perspective;
+
 
 static void updateExtent(Eigen::Vector4f& visibleFieldExtent, const Eigen::Vector2f& point) {
 	if(point.x() < visibleFieldExtent[0])
@@ -35,37 +39,37 @@ static void updateExtent(Eigen::Vector4f& visibleFieldExtent, const Eigen::Vecto
 
 void Perspective::geometryCheck(const int width, const int height, const double maxBotHeight, const float resamplingFactor) {
 	Eigen::Vector2i size(width, height);
-	if(socket->getGeometryVersion() == geometryVersion && model.size == size)
+	if(visionSocket.getGeometryVersion() == geometryVersion && model.size == size)
 		return;
 
 	bool calibFound = false;
-	for(const SSL_GeometryCameraCalibration& calib : socket->getGeometry().calib()) {
+	for(const SSL_GeometryCameraCalibration& calib : visionSocket.getGeometry().calib()) {
 		if(calib.camera_id() == config.camera_id()) {
 			calibFound = true;
 			model = CameraModel(calib);
 			if(!calib.has_derived_camera_world_tx() || !calib.has_derived_camera_world_ty() || !calib.has_derived_camera_world_tz()) {
-				socket->send(model.getProto(config.camera_id()));
+				visionSocket.send(model.getProto(config.camera_id()));
 				SSL_WrapperPacket wrapper;
 				wrapper.set_source(SSL_SOURCE_VISION_PROCESSOR);
-				wrapper.mutable_geometry()->CopyFrom(socket->getGeometry());
+				wrapper.mutable_geometry()->CopyFrom(visionSocket.getGeometry());
 				wrapper.mutable_geometry()->clear_calib();
 				wrapper.mutable_geometry()->add_calib()->CopyFrom(model.getProto(config.camera_id()));
-				socket->send(wrapper);
+				visionSocket.send(wrapper);
 			}
 			break;
 		}
 	}
 
 	if(!calibFound) {
-		if(socket->getGeometry().calib_size() == 0) // Don't recalibrate when its just another vision_processor instance sending it's camera calibration
+		if(visionSocket.getGeometry().calib_size() == 0) // Don't recalibrate when its just another vision_processor instance sending it's camera calibration
 			geometryVersion = 0; // Camera calibration has been cleared, recalibrate
 
 		return;
 	}
 
 	model.ensureSize(size);
-	geometryVersion = socket->getGeometryVersion();
-	field = socket->getGeometry().field();
+	geometryVersion = visionSocket.getGeometryVersion();
+	field = visionSocket.getGeometry().field();
 
 	minBlobRadius = std::min({CENTER_BLOB_RADIUS, SIDE_BLOB_RADIUS, field.ball_radius()});
 	maxBlobRadius = std::max({CENTER_BLOB_RADIUS, SIDE_BLOB_RADIUS, field.ball_radius()});

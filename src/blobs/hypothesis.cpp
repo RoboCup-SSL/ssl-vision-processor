@@ -14,6 +14,7 @@
      limitations under the License.
  */
 #include "hypothesis.h"
+#include "Perspective.h"
 #include "config.h"
 #include "kmeans.h"
 #include "pattern.h"
@@ -59,18 +60,18 @@ float atan2_fast(const float y, const float x) {
 }
 
 
-BallHypothesis::BallHypothesis(const Resources& r, const Match* blob): blob(blob), pos(blob->pos) {
-	calcColorScore(r);
+BallHypothesis::BallHypothesis(const Match* blob): blob(blob), pos(blob->pos) {
+	calcColorScore();
 }
 
-void BallHypothesis::recalcPostColorCalib(const Resources& r) {
+void BallHypothesis::recalcPostColorCalib() {
 	score = 1.0f;
-	calcColorScore(r);
+	calcColorScore();
 }
 
-void BallHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection) {
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
-	const Eigen::Vector3f ballPos = r.perspective->model.image2field(imgPos, r.perspective->field.ball_radius());
+void BallHypothesis::addToDetectionFrame(SSL_DetectionFrame* detection) {
+	const Eigen::Vector2f imgPos = perspective.model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
+	const Eigen::Vector3f ballPos = perspective.model.image2field(imgPos, perspective.field.ball_radius());
 	SSL_DetectionBall* ball = detection->add_balls();
 	ball->set_confidence(score);
 	//ball->set_area(0);
@@ -81,7 +82,7 @@ void BallHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame*
 	ball->set_pixel_y(imgPos.y());
 }
 
-void BallHypothesis::calcColorScore(const Resources& r) {
+void BallHypothesis::calcColorScore() {
 	int falseOrange = (blob->color - liveField).squaredNorm();
 	int orange = (blob->color - liveOrange).squaredNorm();
 	int fieldLine = (blob->color - liveFieldLineColor).squaredNorm();
@@ -104,7 +105,7 @@ BotHypothesis::BotHypothesis(const Match* a, const Match* b, const Match* c, con
 	calcOffsetScore();
 }
 
-bool BotHypothesis::isClipping(const Resources& r, const BotHypothesis& other) const {
+bool BotHypothesis::isClipping(const BotHypothesis& other) const {
 	Eigen::Vector2f diff = other.pos - pos;
 	float sqDistance = diff.squaredNorm();
 	if(sqDistance >= (2*MIN_ROBOT_RADIUS)*(2*MIN_ROBOT_RADIUS)) //Early rejection for faster calculation (simple circle - circle clipping)
@@ -122,8 +123,8 @@ bool BotHypothesis::isClipping(const Resources& r, const BotHypothesis& other) c
 	return sqDistance < minDistance*minDistance;
 }
 
-bool BotHypothesis::isClipping(const Resources& r, const BallHypothesis& ball) const {
-	const float clippedBallRadius = 0.48837f * r.perspective->field.ball_radius(); // a ball may clip up to 20% of the top-view area into the robot
+bool BotHypothesis::isClipping(const BallHypothesis& ball) const {
+	const float clippedBallRadius = 0.48837f * perspective.field.ball_radius(); // a ball may clip up to 20% of the top-view area into the robot
 	Eigen::Vector2f diff = ball.pos - pos;
 	float sqDistance = diff.squaredNorm();
 	float minDistance = MIN_ROBOT_RADIUS + clippedBallRadius;
@@ -139,10 +140,10 @@ bool BotHypothesis::isClipping(const Resources& r, const BallHypothesis& ball) c
 	return sqDistance < minDistance*minDistance;
 }
 
-void BotHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection) {
+void BotHypothesis::addToDetectionFrame(SSL_DetectionFrame* detection) {
 	bool yellow = botId < 16;
-	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
-	const Eigen::Vector3f botPos = r.perspective->model.image2field(imgPos, (float)(yellow ? yellowBotHeight : blueBotHeight));
+	const Eigen::Vector2f imgPos = perspective.model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
+	const Eigen::Vector3f botPos = perspective.model.image2field(imgPos, (float)(yellow ? yellowBotHeight : blueBotHeight));
 	SSL_DetectionRobot* bot = yellow ? detection->add_robots_yellow() : detection->add_robots_blue();
 	bot->set_confidence(score);
 	bot->set_robot_id(botId % 16);
@@ -206,15 +207,15 @@ void BotHypothesis::calcOffsetScore() {
 }
 
 
-DetectionBotHypothesis::DetectionBotHypothesis(const Resources& r, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e): BotHypothesis(a, b, c, d, e) {
-	calcBotId(r);
+DetectionBotHypothesis::DetectionBotHypothesis(const Match* a, const Match* b, const Match* c, const Match* d, const Match* e): BotHypothesis(a, b, c, d, e) {
+	calcBotId();
 }
 
-void DetectionBotHypothesis::recalcPostColorCalib(const Resources& r) {
-	calcBotId(r);
+void DetectionBotHypothesis::recalcPostColorCalib() {
+	calcBotId();
 }
 
-void DetectionBotHypothesis::calcBotId(const Resources& r) {
+void DetectionBotHypothesis::calcBotId() {
 	Eigen::Vector3i green = liveGreen;
 	Eigen::Vector3i pink = livePink;
 	kMeans(blobs[0]->color, {blobs[1]->color, blobs[2]->color, blobs[3]->color, blobs[4]->color}, green, pink);
@@ -228,22 +229,22 @@ void DetectionBotHypothesis::calcBotId(const Resources& r) {
 }
 
 
-TrackedBotHypothesis::TrackedBotHypothesis(const Resources& r, const TrackingState& tracked, const Eigen::Vector3f& trackedPosition, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e): BotHypothesis(a, b, c, d, e), trackedScore(tracked.confidence), trackedPosition(trackedPosition) {
+TrackedBotHypothesis::TrackedBotHypothesis(const TrackingState& tracked, const Eigen::Vector3f& trackedPosition, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e): BotHypothesis(a, b, c, d, e), trackedScore(tracked.confidence), trackedPosition(trackedPosition) {
 	botId = tracked.id;
 
 	float rotationOffset = remainderf(orientation - trackedPosition.z(), 2.0f * M_PI) / (float)M_PI;
 	offsetScore *= 1 / (1 + ((pos - trackedPosition.head<2>()) / 10.0f).squaredNorm() + rotationOffset*rotationOffset); // (10.0f) 1cm offset -> 0.5 score
 	offsetScore *= (float)blobAmount / 5.f;
 
-	TrackedBotHypothesis::recalcPostColorCalib(r);
+	TrackedBotHypothesis::recalcPostColorCalib();
 }
 
-void TrackedBotHypothesis::recalcPostColorCalib(const Resources& r) {
+void TrackedBotHypothesis::recalcPostColorCalib() {
 	score = offsetScore;
-	calcTrackingScore(r);
+	calcTrackingScore();
 }
 
-void TrackedBotHypothesis::calcTrackingScore(const Resources& r) {
+void TrackedBotHypothesis::calcTrackingScore() {
 	if(blobAmount < 2) {
 		score = 0.0f;
 		return;

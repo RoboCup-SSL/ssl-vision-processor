@@ -15,16 +15,17 @@
  */
 #include "LineDetection.h"
 #include "GeomModel.h"
+#include "udpsocket.h"
 
 
 #define FIELD_LINE_THRESHOLD 5
 #define MAX_LINE_SEGMENT_OFFSET 10.0f
 #define MAX_LINE_SEGMENT_ANGLE (3.0f * (float)M_PI / 180.0f)
 
-int halfLineWidthEstimation(const Resources& r, const cv::Mat& img) {
+int halfLineWidthEstimation(const cv::Mat& img) {
 	Eigen::Vector2f min;
 	Eigen::Vector2f max;
-	visibleFieldExtent(r, true, min, max);
+	visibleFieldExtent(true, min, max);
 
 	Eigen::Vector2f extent = max - min;
 	Eigen::Vector2f camera(img.cols, img.rows);
@@ -37,26 +38,26 @@ int halfLineWidthEstimation(const Resources& r, const cv::Mat& img) {
 
 	Eigen::Vector2f ratio = camera.array() / extent.array();
 
-	return std::ceil(std::max(ratio[0], ratio[1]) * (float)r.socket->getGeometry().field().line_thickness()/2.0f);
+	return std::ceil(std::max(ratio[0], ratio[1]) * (float)visionSocket.getGeometry().field().line_thickness()/2.0f);
 }
 
-static inline bool threshold(const Resources& r, int value, int neg, int pos) {
+static inline bool threshold(int value, int neg, int pos) {
 	return value - neg > FIELD_LINE_THRESHOLD && value - pos > FIELD_LINE_THRESHOLD;
 }
 
-void thresholdImage(const Resources& r, const cv::Mat& gray, const int halfLineWidth, cv::Mat& thresholded) {
+void thresholdImage(const cv::Mat& gray, const int halfLineWidth, cv::Mat& thresholded) {
 	for (int y = halfLineWidth; y < gray.rows - halfLineWidth; y++) {
 		for (int x = halfLineWidth; x < gray.cols - halfLineWidth; x++) {
 			uint8_t value = gray.at<uint8_t>(y, x);
 			thresholded.at<uint8_t>(y, x) = (
-					threshold(r, value, gray.at<uint8_t>(y, x - halfLineWidth), gray.at<uint8_t>(y, x + halfLineWidth)) ||
-					threshold(r, value, gray.at<uint8_t>(y - halfLineWidth, x), gray.at<uint8_t>(y + halfLineWidth, x))
+					threshold(value, gray.at<uint8_t>(y, x - halfLineWidth), gray.at<uint8_t>(y, x + halfLineWidth)) ||
+					threshold(value, gray.at<uint8_t>(y - halfLineWidth, x), gray.at<uint8_t>(y + halfLineWidth, x))
 			) ? 255 : 0;
 		}
 	}
 }
 
-std::vector<CVLines> groupLineSegments(const Resources& r, CVLines& segments) {
+std::vector<CVLines> groupLineSegments(CVLines& segments) {
 	std::vector<CVLines> compoundLines;
 	while(!segments.empty()) {
 		CVLines compound;

@@ -1,6 +1,8 @@
 #include "config.h"
+#include "Perspective.h"
 #include "driver/cameradriver.h"
 #include "rtpstreamer.h"
+#include "udpsocket.h"
 #include "vision/ssl_vp_config.pb.h"
 
 
@@ -57,16 +59,16 @@ static bool compareRepeatedFields(const google::protobuf::RepeatedPtrField<Vecto
     return true;
 }
 
-static void update_bot_heights(Resources& r, const SSL_VPConfig& received) {
+static void update_bot_heights(const SSL_VPConfig& received) {
     for (const auto& height : received.robot_heights()) {
         (*config.mutable_robot_heights())[height.first] = height.second;
     }
 
-    yellowBotHeight = config.robot_heights().contains(r.gcSocket->yellowTeamName) ? config.robot_heights().at(r.gcSocket->yellowTeamName) : DEFAULT_BOT_HEIGHT;
-    blueBotHeight = config.robot_heights().contains(r.gcSocket->blueTeamName) ? config.robot_heights().at(r.gcSocket->blueTeamName) : DEFAULT_BOT_HEIGHT;
+    yellowBotHeight = config.robot_heights().contains(gcSocket.yellowTeamName) ? config.robot_heights().at(gcSocket.yellowTeamName) : DEFAULT_BOT_HEIGHT;
+    blueBotHeight = config.robot_heights().contains(gcSocket.blueTeamName) ? config.robot_heights().at(gcSocket.blueTeamName) : DEFAULT_BOT_HEIGHT;
 }
 
-static void update_geometry_config(Resources& r, const SSL_VPConfigGeometry* geom_config) {
+static void update_geometry_config(const SSL_VPConfigGeometry* geom_config) {
     bool resetGeometry = false;
     if(geom_config->has_camera_amount() && geom_config->camera_amount() != config.geometry().camera_amount()) {
         config.mutable_geometry()->set_camera_amount(geom_config->camera_amount());
@@ -91,10 +93,10 @@ static void update_geometry_config(Resources& r, const SSL_VPConfigGeometry* geo
     if(!resetGeometry)
         return;
 
-    r.perspective->geometryVersion = 0; // Recalibrate on change
+    perspective.geometryVersion = 0; // Recalibrate on change
 }
 
-static void update_network_config(Resources& r, const SSL_VPConfigNetwork* net_config) {
+static void update_network_config(const SSL_VPConfigNetwork* net_config) {
     bool updateGC = false;
     if(net_config->has_gc_ip() && net_config->gc_ip() != config.network().gc_ip()) {
         config.mutable_network()->set_gc_ip(net_config->gc_ip());
@@ -107,33 +109,34 @@ static void update_network_config(Resources& r, const SSL_VPConfigNetwork* net_c
     }
 
     if(updateGC) {
-        r.gcSocket->close();
-        r.gcSocket->open(config.network().gc_ip(), config.network().gc_port());
+        gcSocket.open(config.network().gc_ip(), config.network().gc_port());
     }
 
     if(net_config->has_vision_ip() && net_config->vision_ip() != config.network().vision_ip()) {
         config.mutable_network()->set_vision_ip(net_config->vision_ip());
-        r.socket->close();
-        r.socket->open(config.network().vision_ip(), 10006);
+        visionSocket.open(config.network().vision_ip(), 10006);
     }
 }
 
-void apply_received_config(Resources& r) {
-    SSL_VPConfig received = r.socket->getReceivedConfig();
+void apply_received_config() {
+    SSL_VPConfig received = visionSocket.getReceivedConfig();
 
     if(received.has_camera_id())
         config.set_camera_id(received.camera_id());
 
+    //TODO kernel recompilations
+    //TODO remove unused kernels
+    //TODO CL memory management
     //TODO multiple instance differentiation
     //TODO dynamic vision port
 
-    update_bot_heights(r, received);
+    update_bot_heights(received);
     update_camera_config(&received.camera());
-    update_geometry_config(r, &received.geometry());
+    update_geometry_config(&received.geometry());
     config.mutable_thresholds()->MergeFrom(received.thresholds());
     config.mutable_color()->MergeFrom(received.color());
     apply_color_update();
-    update_network_config(r, &received.network());
+    update_network_config(&received.network());
     rtpStreamer.updateConfig(received.stream());
 }
 

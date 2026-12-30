@@ -37,19 +37,20 @@
 /** General purpose protobuf multicast UDP socket wrapper */
 class UDPSocket {
 public:
-	UDPSocket(const std::string& ip, uint16_t port);
+	UDPSocket();
 	virtual ~UDPSocket();
 
 	void open(const std::string& ip, uint16_t port);
-	void close();
 
 	void send(const google::protobuf::Message& msg);
 
 private:
+	void close();
+
 	virtual void parse(char* data, int length) = 0;
 	void run();
 
-	bool closing = false;
+	bool closing = true;
 	int socket_;
 	struct sockaddr addr_ = {};
 
@@ -71,7 +72,7 @@ struct TrackingState {
 /** Socket handling vision messages. */
 class VisionSocket: public UDPSocket {
 public:
-	VisionSocket(const std::string &ip, uint16_t port): UDPSocket(ip, port) {}
+	VisionSocket(): UDPSocket() {}
 
 	/** Check if a new geometry update has been received and update geometry and geometryVersion accordingly. */
 	void geometryCheck();
@@ -123,10 +124,13 @@ private:
 class GCSocket: public UDPSocket {
 public:
 	/** Bot heights functions as database of known team names -> bot height mappings. */
-	GCSocket(const std::string &ip, uint16_t port);
+	GCSocket();
 
 	std::string yellowTeamName;
 	std::string blueTeamName;
 private:
 	void parse(char* data, int length) override;
 };
+
+extern VisionSocket visionSocket;
+extern GCSocket gcSocket;

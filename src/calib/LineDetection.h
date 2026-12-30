@@ -15,20 +15,23 @@
  */
 #pragma once
 
-#include "Resources.h"
+#include <list>
+#include <vector>
+#include <eigen3/Eigen/Core>
+#include <opencv2/core/matx.hpp>
 
 
 typedef std::pair<cv::Vec2f, cv::Vec2f> CVLine;
 typedef std::vector<std::pair<cv::Vec2f, cv::Vec2f>> CVLines;
 
 /* Estimates the half line width without camera model from the field size and camera amount */
-int halfLineWidthEstimation(const Resources& r, const cv::Mat& img);
+int halfLineWidthEstimation(const cv::Mat& img);
 
 /* Finds line points by detecting ridges */
-void thresholdImage(const Resources& r, const cv::Mat& gray, int halfLineWidth, cv::Mat& thresholded);
+void thresholdImage(const cv::Mat& gray, int halfLineWidth, cv::Mat& thresholded);
 
 /* Groups neighbouring line segments together */
-std::vector<CVLines> groupLineSegments(const Resources& r, CVLines& segments);
+std::vector<CVLines> groupLineSegments(CVLines& segments);
 
 /* Merges a list of grouped line segments to a list of lines */
 CVLines mergeLineSegments(const std::vector<CVLines>& compoundLines);
