@@ -142,7 +142,7 @@ bool BotHypothesis::isClipping(const Resources& r, const BallHypothesis& ball) c
 void BotHypothesis::addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection) {
 	bool yellow = botId < 16;
 	const Eigen::Vector2f imgPos = r.perspective->model.field2image({pos.x(), pos.y(), REPROJECTION_HEIGHT});
-	const Eigen::Vector3f botPos = r.perspective->model.image2field(imgPos, (float)(yellow ? r.gcSocket->yellowBotHeight : r.gcSocket->blueBotHeight));
+	const Eigen::Vector3f botPos = r.perspective->model.image2field(imgPos, (float)(yellow ? yellowBotHeight : blueBotHeight));
 	SSL_DetectionRobot* bot = yellow ? detection->add_robots_yellow() : detection->add_robots_blue();
 	bot->set_confidence(score);
 	bot->set_robot_id(botId % 16);

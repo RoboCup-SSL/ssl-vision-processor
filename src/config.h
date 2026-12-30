@@ -3,6 +3,9 @@
 #include "Resources.h"
 
 #define REPROJECTION_HEIGHT 180.0f
+#define DEFAULT_BOT_HEIGHT 150.0f
+
+#define RESAMPLING_FACTOR 1.0f
 
 extern SSL_VPConfig config;
 
@@ -17,6 +20,9 @@ extern Eigen::Vector3i liveBlue;
 extern Eigen::Vector3i liveGreen;
 extern Eigen::Vector3i livePink;
 extern Eigen::Vector3i liveFieldLineColor;
+
+extern float yellowBotHeight;
+extern float blueBotHeight;
 
 void init_config(const std::string& configPath);
 void apply_received_config(Resources& r);

@@ -40,6 +40,9 @@ public:
 	UDPSocket(const std::string& ip, uint16_t port);
 	virtual ~UDPSocket();
 
+	void open(const std::string& ip, uint16_t port);
+	void close();
+
 	void send(const google::protobuf::Message& msg);
 
 private:
@@ -68,7 +71,7 @@ struct TrackingState {
 /** Socket handling vision messages. */
 class VisionSocket: public UDPSocket {
 public:
-	VisionSocket(const std::string &ip, uint16_t port, float defaultBotHeight): UDPSocket(ip, port), defaultBotHeight(defaultBotHeight) {}
+	VisionSocket(const std::string &ip, uint16_t port): UDPSocket(ip, port) {}
 
 	/** Check if a new geometry update has been received and update geometry and geometryVersion accordingly. */
 	void geometryCheck();
@@ -92,8 +95,6 @@ private:
 
 	/** Camera id of this socket. */
 	int camId = 0;
-	/** Default bot height to be used if the bot height is missing from received detection frames. */
-	const float defaultBotHeight;
 
 	/** Increments each time the geometry has changed. */
 	int geometryVersion = 0;
@@ -122,17 +123,10 @@ private:
 class GCSocket: public UDPSocket {
 public:
 	/** Bot heights functions as database of known team names -> bot height mappings. */
-	GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights);
+	GCSocket(const std::string &ip, uint16_t port);
 
-	/** Mean bot height in botHeights, used for teams not present in botHeights. */
-	double defaultBotHeight;
-	/** Current yellow bot height according to the game controller team name. */
-	double yellowBotHeight;
-	/** Current blue bot height according to the game controller team name. */
-	double blueBotHeight;
-
+	std::string yellowTeamName;
+	std::string blueTeamName;
 private:
 	void parse(char* data, int length) override;
-
-	std::map<std::string, double> botHeights;
 };

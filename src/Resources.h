@@ -18,7 +18,6 @@
 
 #include <string>
 #include <memory>
-#include <yaml-cpp/node/node.h>
 #include "udpsocket.h"
 #include "Perspective.h"
 #include "opencl.h"
@@ -36,14 +35,6 @@ typedef struct __attribute__ ((packed)) RGB {
 class Resources {
 public:
 	explicit Resources(const std::string& configPath);
-
-	void reloadConfigIfChanged();
-
-	float resamplingFactor;
-
-	std::string groundTruth;
-	bool debugImages;
-	int debugStreamIntervalMs;
 
 	std::shared_ptr<GCSocket> gcSocket;
 	std::shared_ptr<VisionSocket> socket;
@@ -70,7 +61,4 @@ public:
 
 private:
 	std::string configPath;
-	int64_t configMtime = 0;
-	double lastConfigCheckTime = 0.0;
-	void applyTunables(const YAML::Node& config);
 };

@@ -23,67 +23,10 @@
 #include "config.h"
 #include "driver/cameradriver.h"
 
-template<>
-struct YAML::convert<Eigen::Vector2f> {
-	static YAML::Node encode(const Eigen::Vector2f& rhs) {
-		YAML::Node node;
-		node.push_back(rhs.x());
-		node.push_back(rhs.y());
-		return node;
-	}
-
-	static bool decode(const YAML::Node& node, Eigen::Vector2f& rhs) {
-		if(!node.IsSequence() || node.size() != 2) {
-			return false;
-		}
-
-		rhs.x() = node[0].as<float>();
-		rhs.y() = node[1].as<float>();
-		return true;
-	}
-};
-
-template<>
-struct YAML::convert<Eigen::Vector3i> {
-	static YAML::Node encode(const Eigen::Vector3i& rhs) {
-		YAML::Node node;
-		node.push_back(rhs.x());
-		node.push_back(rhs.y());
-		node.push_back(rhs.z());
-		return node;
-	}
-
-	static bool decode(const YAML::Node& node, Eigen::Vector3i& rhs) {
-		if(!node.IsSequence() || node.size() != 3) {
-			return false;
-		}
-
-		rhs.x() = node[0].as<int>();
-		rhs.y() = node[1].as<int>();
-		rhs.z() = node[2].as<int>();
-		return true;
-	}
-};
-
-static YAML::Node getOptional(const YAML::Node& node) {
-	return node.IsDefined() ? node : YAML::Node();
-}
-
 Resources::Resources(const std::string& configPath) : configPath(configPath) {
-	YAML::Node config = YAML::LoadFile(configPath);
-	struct stat st{};
-	if(stat(configPath.c_str(), &st) == 0)
-		configMtime = (int64_t)st.st_mtim.tv_sec * 1000000000 + st.st_mtim.tv_nsec;
-
 	openCl = std::make_shared<OpenCL>();
-
-	applyTunables(config);
-
-	YAML::Node debug = getOptional(config["debug"]);
-	groundTruth = debug["ground_truth"].as<std::string>("gt.yml");
-	YAML::Node network = getOptional(config["network"]);
-	gcSocket = std::make_shared<GCSocket>(network["gc_ip"].as<std::string>("224.5.23.1"), network["gc_port"].as<int>(10003), YAML::LoadFile(config["bot_heights_file"].as<std::string>("robot-heights.yml")).as<std::map<std::string, double>>());
-	socket = std::make_shared<VisionSocket>(network["vision_ip"].as<std::string>("224.5.23.2"), network["vision_port"].as<int>(10006), gcSocket->defaultBotHeight);
+	gcSocket = std::make_shared<GCSocket>("224.5.23.1", 10003);
+	socket = std::make_shared<VisionSocket>("224.5.23.2", 10006);
 	perspective = std::make_shared<Perspective>(socket);
 
 	raw2quadKernel = openCl->compile(kernel_raw2quad_cl, camera->format().kernelOptions);
@@ -146,36 +89,4 @@ void Resources::streamImage(CLImage &img) {
 	std::shared_ptr<RawImage> nv12 = openCl->acquireNV12(img.width, img.height);
 	openCl->await(kernel, cl::EnqueueArgs(cl::NDRange(img.width, img.height)), img.image, nv12->buffer);
 	rtpStreamer.sendFrame(nv12);
-}
-
-void Resources::applyTunables(const YAML::Node& config) {
-	YAML::Node thresholds = getOptional(config["thresholds"]);
-	resamplingFactor = thresholds["resampling_factor"].as<float>(1.0f);
-
-	YAML::Node debug = getOptional(config["debug"]);
-	debugImages = debug["debug_images"].as<bool>(false);
-	debugStreamIntervalMs = debug["debug_stream_interval_ms"].as<int>(0);
-}
-
-void Resources::reloadConfigIfChanged() {
-	double now = getRealTime();
-	if(now - lastConfigCheckTime < 0.5)
-		return;
-	lastConfigCheckTime = now;
-
-	struct stat st{};
-	if(stat(configPath.c_str(), &st) != 0)
-		return;
-	int64_t mtime = (int64_t)st.st_mtim.tv_sec * 1000000000 + st.st_mtim.tv_nsec;
-	if(mtime == configMtime)
-		return;
-	configMtime = mtime;
-
-	try {
-		YAML::Node config = YAML::LoadFile(configPath);
-		applyTunables(config);
-		VP_LOG("Reloaded tunables from " << configPath);
-	} catch(const YAML::Exception& e) {
-		WARN("Config reload failed, keeping previous values: " << e.what());
-	}
 }

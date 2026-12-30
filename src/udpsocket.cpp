@@ -38,6 +38,19 @@ UDPSocket::UDPSocket(const std::string& ip, uint16_t port) {
     }
 #endif
 
+	open(ip, port);
+}
+
+UDPSocket::~UDPSocket() {
+	close();
+
+#ifdef _WIN32
+	WSACleanup();
+#endif
+}
+
+void UDPSocket::open(const std::string& ip, uint16_t port) {
+	closing = false;
 	socket_ = socket(AF_INET, SOCK_DGRAM, 0);
 	if (socket_ < 0)
 	{
@@ -82,15 +95,11 @@ UDPSocket::UDPSocket(const std::string& ip, uint16_t port) {
 	receiver = std::thread(&UDPSocket::run, this);
 }
 
-UDPSocket::~UDPSocket() {
+void UDPSocket::close() {
 	closing = true;
 	shutdown(socket_, SHUT_RD);
 	::close(socket_);
 	receiver.join();
-
-#ifdef _WIN32
-	WSACleanup();
-#endif
 }
 
 void UDPSocket::send(const google::protobuf::Message& msg) {
@@ -179,9 +188,9 @@ void VisionSocket::parse(char *data, int length) {
 	}
 }
 
-static void trackBots(const double timestamp, const float defaultBotHeight, const google::protobuf::RepeatedPtrField<SSL_DetectionRobot>& bots, const std::vector<TrackingState>& previous, std::vector<TrackingState>& objects, int idOffset) {
+static void trackBots(const double timestamp, const google::protobuf::RepeatedPtrField<SSL_DetectionRobot>& bots, const std::vector<TrackingState>& previous, std::vector<TrackingState>& objects, int idOffset) {
 	for (const SSL_DetectionRobot& bot : bots) {
-		float height = bot.has_height() ? bot.height() : defaultBotHeight;
+		float height = bot.has_height() ? bot.height() : DEFAULT_BOT_HEIGHT;
 
 		double nextDistance = INFINITY;
 		const TrackingState* nextOldBot = nullptr;
@@ -264,8 +273,8 @@ void VisionSocket::detectionTracking(const SSL_DetectionFrame &detection) {
 		}
 	}
 
-	trackBots(timestamp, defaultBotHeight, detection.robots_yellow(), previous, objects, 0);
-	trackBots(timestamp, defaultBotHeight, detection.robots_blue(), previous, objects, 16);
+	trackBots(timestamp, detection.robots_yellow(), previous, objects, 0);
+	trackBots(timestamp, detection.robots_blue(), previous, objects, 16);
 
 	trackedMutex.lock();
 	trackedObjects[detection.camera_id()] = objects;
@@ -318,26 +327,11 @@ void VisionSocket::timeSynchronization(const SSL_DetectionFrame& detection) {
 }
 
 
-GCSocket::GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights): UDPSocket(ip, port), defaultBotHeight(0), botHeights(botHeights) {
-	for (const auto& entry : botHeights) {
-		defaultBotHeight += entry.second;
-	}
-	defaultBotHeight /= botHeights.size();
-	yellowBotHeight = defaultBotHeight;
-	blueBotHeight = defaultBotHeight;
-}
+GCSocket::GCSocket(const std::string &ip, uint16_t port): UDPSocket(ip, port) {}
 
 void GCSocket::parse(char *data, int length) {
 	Referee referee;
 	referee.ParseFromArray(data, length);
-
-	if(botHeights.find(referee.yellow().name()) != botHeights.end() && botHeights[referee.yellow().name()] != yellowBotHeight) {
-		yellowBotHeight = botHeights[referee.yellow().name()];
-		VP_LOG("Updated yellow bot height to " << yellowBotHeight << "mm");
-	}
-
-	if(botHeights.find(referee.blue().name()) != botHeights.end() && botHeights[referee.blue().name()] != blueBotHeight) {
-		blueBotHeight = botHeights[referee.blue().name()];
-		VP_LOG("Updated blue bot height to " << blueBotHeight << "mm");
-	}
+	yellowTeamName = referee.yellow().name();
+	blueTeamName = referee.blue().name();
 }

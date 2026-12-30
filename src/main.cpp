@@ -275,7 +275,6 @@ int main(int argc, char* argv[]) {
 	signal(SIGINT, sig_stop);
 	while(noSigterm) {
 		frameId++;
-		r.reloadConfigIfChanged();
 		apply_received_config(r);
 		std::shared_ptr<RawImage> img = camera->readImage();
 		if(img == nullptr)
@@ -285,7 +284,7 @@ int main(int argc, char* argv[]) {
 		double realStartTime = getRealTime(); // Just for realtime performance measurements
 
 		r.socket->geometryCheck();
-		r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, r.resamplingFactor);
+		r.perspective->geometryCheck(img->width, img->height, REPROJECTION_HEIGHT, RESAMPLING_FACTOR);
 		std::shared_ptr<CLImage> channels[4];
 		r.raw2quad(*img, channels);
 
@@ -302,12 +301,6 @@ int main(int argc, char* argv[]) {
 				counterMap[2] = 0;
 			}
 			r.openCl->await(blobList, cl::EnqueueArgs(cl::NDRange(r.perspective->reprojectedFieldSize[0], r.perspective->reprojectedFieldSize[1])), flat->image, blobCenter->image, matchArray.buffer, counter.buffer, config.thresholds().circularity(), (float)0.0f, (int)floorf(r.perspective->minBlobRadius / r.perspective->fieldScale), MAX_BLOBS);
-
-			if(r.debugImages && frameId == 1) {
-				flat->save(".flat." + std::to_string(frameId) + ".png");
-				gradDot->save(".gradDot." + std::to_string(frameId) + ".png", 0.25f, 128.f);
-				blobCenter->save(".blob." + std::to_string(frameId) + ".png");
-			}
 
 			std::vector<Match> matches; //Same lifetime as KDTree required
 			{
