@@ -29,7 +29,7 @@ static void set_color(VPColor* color, int r, int g, int b) {
     color->mutable_live()->CopyFrom(color->reference());
 }
 
-void init_config(const std::string& configPath) {
+void init_config() {
 	char host[256];
 	gethostname(host, 256);
     config.set_instance(host);

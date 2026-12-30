@@ -34,7 +34,7 @@ typedef struct __attribute__ ((packed)) RGB {
 
 class Resources {
 public:
-	explicit Resources(const std::string& configPath);
+	explicit Resources();
 
 	std::shared_ptr<GCSocket> gcSocket;
 	std::shared_ptr<VisionSocket> socket;
@@ -58,7 +58,4 @@ public:
 
 	void streamQuad(std::shared_ptr<CLImage>* channels);
 	void streamImage(CLImage& img);
-
-private:
-	std::string configPath;
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include <list>
 #include "Resources.h"
 #include "hypothesis.h"
 

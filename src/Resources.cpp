@@ -23,7 +23,7 @@
 #include "config.h"
 #include "driver/cameradriver.h"
 
-Resources::Resources(const std::string& configPath) : configPath(configPath) {
+Resources::Resources() {
 	openCl = std::make_shared<OpenCL>();
 	gcSocket = std::make_shared<GCSocket>("224.5.23.1", 10003);
 	socket = std::make_shared<VisionSocket>("224.5.23.2", 10006);

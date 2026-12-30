@@ -260,8 +260,8 @@ void sig_stop(int sig_num) {
 }
 
 int main(int argc, char* argv[]) {
-	init_config(argc > 1 ? argv[1] : "config.yml");
-	Resources r(argc > 1 ? argv[1] : "config.yml");
+	init_config();
+	Resources r;
 	init_camera();
 	update_camera_config(&config.camera());
 	cl::Kernel blobList = r.openCl->compile(kernel_blobList_cl);

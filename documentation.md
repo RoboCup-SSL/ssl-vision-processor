@@ -2,7 +2,7 @@
 
 This is a short introduction to the algorithms, configuration and setup of VisionProcessor.
 More details about the approaches and algorithms can be found in the corresponding [master thesis](https://download.tigers-mannheim.de/papers/2024-Vision-based-Understanding-of-the-RoboCup-Small-Size-League-field-Weinmann.pdf).
-Additional descriptions to configuration options and default values can be found in the [config itself](config.yml).
+Additional descriptions to configuration options and default values can be found in the GUI config.
 Additional information for the setup can be found in the [README](README.md).
 
 
