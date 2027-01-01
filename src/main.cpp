@@ -19,7 +19,6 @@
 #include "driver/cameradriver.h"
 #include "log.h"
 #include <opencv2/bgsegm.hpp>
-#include <yaml-cpp/yaml.h>
 
 #include "CameraModel.h"
 #include "proto/vision/ssl_vision_geometry.pb.h"
