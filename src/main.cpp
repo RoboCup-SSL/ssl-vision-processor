@@ -14,6 +14,7 @@
      limitations under the License.
  */
 #include <csignal>
+#include <unistd.h>
 #include "Perspective.h"
 #include "driver/cameradriver.h"
 #include "log.h"
@@ -261,8 +262,26 @@ void sig_stop(int sig_num) {
 }
 
 int main(int argc, char* argv[]) {
-	init_config();
-	visionSocket.open(config.network().vision_ip(), 10006);
+	int visionPort = 10006;
+	int instance = -1;
+	int c;
+    while ((c = getopt(argc, argv, "i:p:")) != -1) {
+        switch (c) {
+            case 'i':
+                instance = std::stoi(optarg);
+                break;
+            case 'p':
+				visionPort = std::stoi(optarg);
+                break;
+            default:
+				VP_LOG("-i [number] -- Set vision processor instance number when running multiple VP instances");
+				VP_LOG("-p [port] -- Configure vision port, default 10006");
+				return 1;
+        }
+    }
+
+	init_config(instance);
+	visionSocket.open(config.network().vision_ip(), visionPort);
 	gcSocket.open(config.network().gc_ip(), config.network().gc_port());
 	init_camera();
 	update_camera_config(&config.camera());

@@ -24,7 +24,7 @@ extern Eigen::Vector3i liveFieldLineColor;
 extern float yellowBotHeight;
 extern float blueBotHeight;
 
-void init_config();
+void init_config(int instance);
 void apply_received_config();
 
 Color color_from_eigen(const Eigen::Vector3i& eigen);

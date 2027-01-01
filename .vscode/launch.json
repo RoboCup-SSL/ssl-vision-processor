@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "vision_processor",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/vision_processor",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "build"
+        }
+    ]
+}

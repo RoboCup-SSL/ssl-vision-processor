@@ -31,11 +31,13 @@ static void set_color(VPColor* color, int r, int g, int b) {
     color->mutable_live()->CopyFrom(color->reference());
 }
 
-void init_config() {
+void init_config(int instance) {
 	char host[256];
 	gethostname(host, 256);
-    config.set_instance(host);
+    if(instance >= 0)
+        snprintf(host + strlen(host), 256 - strlen(host), ":%d", instance);
 
+    config.set_instance(host);
     set_color(config.mutable_color()->mutable_orange(), 192, 128, 64);
     set_color(config.mutable_color()->mutable_field(), 128, 128, 128);
     set_color(config.mutable_color()->mutable_yellow(), 255, 128, 0);
@@ -123,10 +125,6 @@ void apply_received_config() {
 
     if(received.has_camera_id())
         config.set_camera_id(received.camera_id());
-
-    //TODO CL memory management
-    //TODO multiple instance differentiation
-    //TODO dynamic vision port
 
     update_bot_heights(received);
     update_camera_config(&received.camera());
