@@ -17,25 +17,26 @@
 
 
 #include "match.h"
-#include "Resources.h"
+#include "udpsocket.h"
+#include "vision/ssl_vision_detection.pb.h"
 
 float atan2_fast(float y, float x);
 
 
 class BallHypothesis {
 public:
-	BallHypothesis(const Resources& r, const Match* blob);
+	BallHypothesis(const Match* blob);
 
-	virtual void recalcPostColorCalib(const Resources& r);
+	virtual void recalcPostColorCalib();
 
-	void addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection);
+	void addToDetectionFrame(SSL_DetectionFrame* detection);
 
 	const Match* blob;
 	Eigen::Vector2f pos = {0, 0};
 	float score = 1.0f;
 
 private:
-	void calcColorScore(const Resources& r);
+	void calcColorScore();
 };
 
 
@@ -43,13 +44,13 @@ class BotHypothesis {
 public:
 	BotHypothesis(const Match* a, const Match* b, const Match* c, const Match* d, const Match* e);
 
-	[[nodiscard]] bool isClipping(const Resources& r, const BotHypothesis& other) const;
+	[[nodiscard]] bool isClipping(const BotHypothesis& other) const;
 
-	[[nodiscard]] bool isClipping(const Resources& r, const BallHypothesis& ball) const;
+	[[nodiscard]] bool isClipping(const BallHypothesis& ball) const;
 
-	void addToDetectionFrame(const Resources& r, SSL_DetectionFrame* detection);
+	void addToDetectionFrame(SSL_DetectionFrame* detection);
 
-	virtual void recalcPostColorCalib(const Resources& r) = 0;
+	virtual void recalcPostColorCalib() = 0;
 
 	const Match* blobs[5];
 	Eigen::Vector2f pos = {0, 0};
@@ -68,23 +69,23 @@ private:
 
 class DetectionBotHypothesis: public BotHypothesis {
 public:
-	DetectionBotHypothesis(const Resources& r, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e);
+	DetectionBotHypothesis(const Match* a, const Match* b, const Match* c, const Match* d, const Match* e);
 
-	void recalcPostColorCalib(const Resources &r) override;
+	void recalcPostColorCalib() override;
 
 private:
-	inline void calcBotId(const Resources& r);
+	inline void calcBotId();
 };
 
 
 class TrackedBotHypothesis: public BotHypothesis {
 public:
-	TrackedBotHypothesis(const Resources& r, const TrackingState& tracked, const Eigen::Vector3f& trackedPosition, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e);
+	TrackedBotHypothesis(const TrackingState& tracked, const Eigen::Vector3f& trackedPosition, const Match* a, const Match* b, const Match* c, const Match* d, const Match* e);
 
-	void recalcPostColorCalib(const Resources &r) override;
+	void recalcPostColorCalib() override;
 
 private:
-	inline void calcTrackingScore(const Resources& r);
+	inline void calcTrackingScore();
 
 	const float trackedScore;
 	const Eigen::Vector3f trackedPosition;

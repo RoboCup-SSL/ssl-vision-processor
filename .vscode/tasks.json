@@ -1,0 +1,11 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "shell",
+            "command": "cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -B build && cmake --build build -j -t vision_processor",
+            "problemMatcher": ["$gcc"]
+        }
+    ]
+}

@@ -114,6 +114,9 @@ private:
 	std::vector<cl::Event> events;
 };
 
+extern OpenCL openCl;
+
+
 template<typename T>
 class CLMap {
 public:

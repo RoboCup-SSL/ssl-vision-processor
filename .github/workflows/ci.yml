@@ -28,7 +28,7 @@ jobs:
         run: |
           nix develop --command bash -c '
             cmake -B build .
-            make -C build -j"$(nproc)" vision_processor geometry_benchmark blob_benchmark
+            make -C build -j"$(nproc)" vision_processor
           '
 
   build-apt:
@@ -46,14 +46,14 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends build-essential cmake pkg-config libyaml-cpp-dev \
+          sudo apt-get install -y --no-install-recommends build-essential cmake pkg-config \
             ocl-icd-opencl-dev libeigen3-dev libopencv-dev protobuf-compiler libprotobuf-dev \
             libavcodec-dev libavformat-dev libavutil-dev libdc1394-dev
 
       - name: Build all targets
         run: |
           cmake -B build .
-          make -C build -j"$(nproc)" vision_processor geometry_benchmark blob_benchmark
+          make -C build -j"$(nproc)" vision_processor
 
   python:
     name: Python (wrapper_backend)

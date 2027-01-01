@@ -53,7 +53,6 @@ Installation with PIP: `pip install protobuf pyyaml`
    - OpenCL (GPU based runtime recommended)
    - OpenCV
    - protobuf
-   - yaml-cpp
    - libdc1394 (optional, for FireWire cameras)
 
 3. Compile vision_processor:
@@ -66,7 +65,7 @@ Installation with PIP: `pip install protobuf pyyaml`
    it: to switch between nix and the distro packages, delete `build` first, or CMake stops with an error.
 
 
-## Setup
+## Setup (outdated, based on removed config.yml)
 
 1. Complete the dependency installation and compilation section.
 2. Configure one `config-minimal.yml` or `config.yml` for each camera, skip the `geometry` section for now.

@@ -32,6 +32,8 @@ const PixelFormat PixelFormat::BGGR8 = PixelFormat(2, 2, true, CV_8UC1, {CL_R, C
 const PixelFormat PixelFormat::GRBG8 = PixelFormat(2, 2, true, CV_8UC1, {CL_R, CL_UNSIGNED_INT8}, "-DGRBG");
 const PixelFormat PixelFormat::BGR8 = PixelFormat(3, 1, true, CV_8UC3, {CL_RGB, CL_UNSIGNED_INT8}, "-DBGR"); //Do not use as OpenCL image format, CL_RGB seldomly supported by hardware
 
+OpenCL openCl;
+
 
 OpenCL::OpenCL() {
 	std::vector<cl::Platform> platforms;

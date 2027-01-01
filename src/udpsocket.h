@@ -21,6 +21,7 @@
 #include <google/protobuf/message.h>
 #include "proto/vision/ssl_vision_geometry.pb.h"
 #include "proto/vision/ssl_vision_detection.pb.h"
+#include "vision/ssl_vp_config.pb.h"
 
 #ifdef _WIN32
 #include <Winsock2.h> // before Windows.h, else Winsock 1 conflict
@@ -36,16 +37,20 @@
 /** General purpose protobuf multicast UDP socket wrapper */
 class UDPSocket {
 public:
-	UDPSocket(const std::string& ip, uint16_t port);
+	UDPSocket();
 	virtual ~UDPSocket();
+
+	void open(const std::string& ip, uint16_t port);
 
 	void send(const google::protobuf::Message& msg);
 
 private:
+	void close();
+
 	virtual void parse(char* data, int length) = 0;
 	void run();
 
-	bool closing = false;
+	bool closing = true;
 	int socket_;
 	struct sockaddr addr_ = {};
 
@@ -67,12 +72,14 @@ struct TrackingState {
 /** Socket handling vision messages. */
 class VisionSocket: public UDPSocket {
 public:
-	VisionSocket(const std::string &ip, uint16_t port, int camId, float defaultBotHeight): UDPSocket(ip, port), camId(camId), defaultBotHeight(defaultBotHeight) {}
+	VisionSocket(): UDPSocket() {}
 
 	/** Check if a new geometry update has been received and update geometry and geometryVersion accordingly. */
 	void geometryCheck();
 	int getGeometryVersion() const { return geometryVersion; }
 	SSL_GeometryData& getGeometry() { return geometry; }
+
+	SSL_VPConfig getReceivedConfig();
 
 	std::map<unsigned int, std::vector<TrackingState>> getTrackedObjects();
 
@@ -88,9 +95,7 @@ private:
 	void timeSynchronization(const SSL_DetectionFrame& detection);
 
 	/** Camera id of this socket. */
-	const int camId;
-	/** Default bot height to be used if the bot height is missing from received detection frames. */
-	const float defaultBotHeight;
+	int camId = 0;
 
 	/** Increments each time the geometry has changed. */
 	int geometryVersion = 0;
@@ -101,6 +106,9 @@ private:
 	/** Last received geometry, should only be accessed when having geometryMutex locked. */
 	SSL_GeometryData receivedGeometry;
 	std::mutex geometryMutex;
+	/** Last received config, only to be accessed with configMutex lock. */
+	SSL_VPConfig receivedConfig;
+	std::mutex configMutex;
 
 	/** Currently tracked objects. Should only be accessed when having trackedMutex locked. */
 	std::map<unsigned int, std::vector<TrackingState>> trackedObjects;
@@ -116,19 +124,13 @@ private:
 class GCSocket: public UDPSocket {
 public:
 	/** Bot heights functions as database of known team names -> bot height mappings. */
-	GCSocket(const std::string &ip, uint16_t port, const std::map<std::string, double>& botHeights);
+	GCSocket();
 
-	/** Highest bot height in botHeights. */
-	double maxBotHeight;
-	/** Mean bot height in botHeights, used for teams not present in botHeights. */
-	double defaultBotHeight;
-	/** Current yellow bot height according to the game controller team name. */
-	double yellowBotHeight;
-	/** Current blue bot height according to the game controller team name. */
-	double blueBotHeight;
-
+	std::string yellowTeamName;
+	std::string blueTeamName;
 private:
 	void parse(char* data, int length) override;
-
-	std::map<std::string, double> botHeights;
 };
+
+extern VisionSocket visionSocket;
+extern GCSocket gcSocket;

@@ -55,7 +55,6 @@ find_package(DC1394)
 find_package(OpenCL REQUIRED)
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio)
 find_package(Spinnaker)
-find_package(yaml-cpp REQUIRED)
 
 # Protobuf links to Abseil starting with 4.22.0. The FindProtobuf module does
 # not yet account for this, so we need to use Config mode instead. However,
@@ -72,8 +71,8 @@ endif()
 
 add_compile_definitions(CL_HPP_TARGET_OPENCL_VERSION=300)
 # m (c math) and stdc++ (c++ standard library) explicitly required by LLD
-link_libraries("m" "stdc++" ${YAML_CPP_LIBRARIES} ${OpenCV_LIBS} PkgConfig::LIBAV ${SPINNAKER_LIBS} OpenCL::OpenCL protobuf::libprotobuf ${mvIMPACT_LIBS} ${DC1394_LIBRARIES})
-include_directories(SYSTEM ${YAML_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS} ${SPINNAKER_INCLUDE_DIRS} Eigen3::Eigen ${mvIMPACT_INCLUDE_DIRS} ${DC1394_INCLUDE_DIRS})
+link_libraries("m" "stdc++" ${OpenCV_LIBS} PkgConfig::LIBAV ${SPINNAKER_LIBS} OpenCL::OpenCL protobuf::libprotobuf ${mvIMPACT_LIBS} ${DC1394_LIBRARIES})
+include_directories(SYSTEM ${OpenCV_INCLUDE_DIRS} ${SPINNAKER_INCLUDE_DIRS} Eigen3::Eigen ${mvIMPACT_INCLUDE_DIRS} ${DC1394_INCLUDE_DIRS})
 
 include_directories(src)
 
@@ -115,7 +114,6 @@ ssl_protocol_defs_generate_cpp(
 
 file(GLOB CL_KERNELS RELATIVE "${CMAKE_SOURCE_DIR}" kernel/*.cl)
 file(GLOB_RECURSE SRC src/*.cpp src/*.c)
-list(REMOVE_ITEM SRC "${CMAKE_SOURCE_DIR}/src/main.cpp" "${CMAKE_SOURCE_DIR}/src/geometry_benchmark.cpp" "${CMAKE_SOURCE_DIR}/src/blob_benchmark.cpp")
 
 # Adapted from https://stackoverflow.com/a/56006001 CC BY-SA 4.0 by Itay Grudev
 # Adapted from https://stackoverflow.com/a/4910421 CC BY-SY 4.0 by John Ripley
@@ -165,13 +163,9 @@ endif()
 set_property(SOURCE "${CL_KERNEL_S}" APPEND PROPERTY OBJECT_DEPENDS ${CL_KERNEL_PATHS})
 list(APPEND SRC ${PROTO_SRCS} "${CL_KERNEL_S}")
 
-add_executable(${PROJECT_NAME} ${SRC} "src/main.cpp")
-add_executable("geometry_benchmark" ${SRC} "src/geometry_benchmark.cpp")
-add_executable("blob_benchmark" ${SRC} "src/blob_benchmark.cpp")
+add_executable(${PROJECT_NAME} ${SRC})
 
 add_dependencies(${PROJECT_NAME} AUTOGENERATE)
-add_dependencies("geometry_benchmark" AUTOGENERATE)
-add_dependencies("blob_benchmark" AUTOGENERATE)
 
 # Read-only camera node map dump, see tools/spinnaker_probe.cpp
 if (SPINNAKER_LIBS)
