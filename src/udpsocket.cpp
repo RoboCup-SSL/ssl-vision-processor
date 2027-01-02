@@ -53,9 +53,9 @@ UDPSocket::~UDPSocket() {
 void UDPSocket::open(const std::string& ip, uint16_t port) {
 	if(!closing) {
 		close();
-		closing = false;
 	}
 
+	closing = false;
 	socket_ = socket(AF_INET, SOCK_DGRAM, 0);
 	if (socket_ < 0)
 	{

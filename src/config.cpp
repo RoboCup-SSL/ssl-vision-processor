@@ -150,9 +150,9 @@ Eigen::Vector3i eigen_from_color(const Color& color) {
 
 void apply_color_update() {
     liveOrange = eigen_from_color(config.color().orange().live());
-    liveField = eigen_from_color(config.color().orange().live());
-    liveYellow = eigen_from_color(config.color().orange().live());
-    liveBlue = eigen_from_color(config.color().orange().live());
-    liveGreen = eigen_from_color(config.color().orange().live());
-    livePink = eigen_from_color(config.color().orange().live());
+    liveField = eigen_from_color(config.color().field().live());
+    liveYellow = eigen_from_color(config.color().yellow().live());
+    liveBlue = eigen_from_color(config.color().blue().live());
+    liveGreen = eigen_from_color(config.color().green().live());
+    livePink = eigen_from_color(config.color().pink().live());
 }
